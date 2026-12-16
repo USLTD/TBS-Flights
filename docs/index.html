@@ -28,10 +28,16 @@
 <section class="panel">
 <nav id="shift" aria-label="Shift"><button>Current shift</button><button>Next shift</button></nav>
 <div class="range"><i data-icon="calendar"></i><span id="period"></span><button id="stamp" aria-live="polite">Loading…</button></div>
-<div id="counts"></div><div id="metrics"></div>
+</section>
+<div id="sticky"><div id="counts"></div><div id="metrics"></div></div>
+<section>
+<div class="quick"><button id="outlook">Outlook</button><button id="stars">★</button><button id="groups">Group by hour</button></div>
+<button id="reset" hidden></button>
+<button id="alerts" role="status" hidden></button>
 <nav id="direction" aria-label="Direction"><button>Both</button><button><i data-icon="arrive"></i>ARR</button><button><i data-icon="depart"></i>DEP</button></nav>
 <div class="tools"><label><i data-icon="search"></i><input type="search" placeholder="Flight, airline or city" aria-label="Find flights" id="query"></label><button id="scope"></button></div>
 </section>
+<div id="pull" hidden>Release to refresh</div>
 <div id="notice" role="status"></div>
 <section id="board" aria-label="Flights"></section>
 </main>
@@ -43,6 +49,9 @@
 <h3>Tbilisi time</h3>
 <label>Start<input type="time" required id="startMin"></label>
 <label>End tomorrow<input type="time" required id="endMin"></label>
+<label>Check-in lead (min)<input id="lead" type="number" min="15" max="360" step="1" required></label>
+<label>Layout<select id="density"><option value="compact">Compact</option><option value="normal">Normal</option><option value="comfortable">Comfortable</option></select></label>
+<label>AMOLED black<input id="black" type="checkbox"></label>
 <label>Refresh every 2 minutes<input id="auto" type="checkbox"></label>
 <label>Summary only<input type="checkbox" id="summary"></label>
 <label>Airline name or code<input id="air" type="text"></label>

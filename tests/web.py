@@ -117,6 +117,41 @@ with sync_playwright() as pw:
     assert page.is_hidden('#install')
     assert page.locator('.flight').count()==8
     assert page.locator('#counts .pill').all_text_contents()==['+1']*6
+    page.click('[data-status="DEP-boarding"]')
+    assert page.locator('.flight').count()==1
+    assert 'BOARDING' in page.locator('.flight').inner_text()
+    assert 'DEP' in page.locator('.flight').inner_text()
+    page.click('#reset')
+    page.click('#groups')
+    page.locator('.hour').first.click()
+    assert page.locator('.flight').count()==0
+    page.locator('.hour').first.click()
+    page.click('#groups')
+    page.click('#outlook')
+    assert 'Published schedule' in page.locator('#infoText').inner_text()
+    page.click('#info button')
+    page.locator('.flight').first.click()
+    assert 'Counted as' in page.locator('#details').inner_text()
+    page.evaluate("Object.defineProperty(window,'Notification',{value:undefined,configurable:true})")
+    page.click('#pin')
+    page.click('#close')
+    page.click('#stars')
+    assert page.locator('.flight').count()==1
+    page.evaluate("""async () => {
+        const original=window.fetch;
+        window.fetch=async(url,opts)=>{
+            const response=await original(url,opts);
+            if(!String(url).endsWith('/flights'))return response;
+            const body=await response.json();
+            body.data=body.data.replace('102','111').replace('ON TIME','DELAYED').replace('22:35','22:55');
+            return new Response(JSON.stringify(body));
+        }
+    }""")
+    page.click('#sync')
+    page.wait_for_selector('.change')
+    assert 'Gate · Time · Status' in page.locator('.change').inner_text()
+    assert '111' in page.locator('#alerts').inner_text()
+    page.click('#stars')
     page.fill('#query','G9301')
     assert page.locator('#counts .pill').all_text_contents()==['+1','+0','+0']*2
     page.fill('#query','')
@@ -172,13 +207,18 @@ with sync_playwright() as pw:
     page.click('#shift button:first-child')
     assert page.locator('.flight').count()==6
     page.click('#options')
+    page.select_option('#density','compact')
+    page.check('#black')
+    page.fill('#lead','180')
     page.fill('#startMin','10:15')
     page.fill('#endMin','10:45')
     page.select_option('#language','ka')
     page.wait_for_selector('html[lang=ka] .flight')
     assert page.locator('#period').inner_text()=='16/12 10:15 → 17/12 10:45'
     assert 'დარჩა' in page.locator('#counts').inner_text()
-    assert 'დროულად' in page.locator('.flight').first.inner_text()
+    assert 'იგვიანებს' in page.locator('.flight').first.inner_text()
+    assert page.locator('html.black[data-density=compact]').count()==1
+    assert page.locator('#lead').input_value()=='180'
     for width in (320,360,390,768):
         page.set_viewport_size(dict(width=width,height=740))
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')

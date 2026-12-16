@@ -12,17 +12,18 @@ export function parse(s){
   const [,d,mo,y,h,min,sec]=m,t=Date.UTC(+y,mo-1,+d,+h,+min,+(sec||0))-offset;
   return date(t,true)+' '+clock(t)===m[0].slice(0,16)?t:null;
 }
-export function period(now,next,startMin=590,endMin=660){
+export function period(now,next,startMin=590,endMin=660,minutes=120){
+  const lead=minutes*60000;
   const today=Math.floor((now+offset)/day)*day-offset;
   const change=today+startMin*60000,finish=today+endMin*60000;
   const morning=now<change&&now<finish,shift=next&&!morning?day:0;
   const start=morning&&!next?now:change+shift;
   const end=morning&&!next?finish:finish+day+shift;
-  const from=date(start,true),to=date(end+2*hour-1,true);
-  return {start,end,from,to,key:from+'_'+to};
+  const from=date(start,true),to=date(end+lead-1,true);
+  return {start,end,from,to,lead,key:from+'_'+to};
 }
 export function included(f,w){
-  return f.arr?f.t>=w.start&&f.t<w.end:f.t-2*hour<w.end&&Math.max(f.t,f.est||0)>w.start;
+  return f.arr?f.t>=w.start&&f.t<w.end:f.t-w.lead<w.end&&Math.max(f.t,f.est||0)>w.start;
 }
 export function state(remark,arr){
   const s=remark.trim().toUpperCase().replace(/\s+/g,' ');
@@ -79,4 +80,34 @@ export async function flights(w,signal){
   }
   const rows=(await Promise.all(['ARR','DEP'].map(request))).flat();
   return [...new Map(rows.map(f=>[f.key,f])).values()].sort((a,b)=>a.t-b.t);
+}
+
+export function outlook(rows,w,now){
+  const openings=[0,0,0],edges=new Map();
+  const edge=(at,d)=>edges.set(at,(edges.get(at)||0)+d);
+  for(const f of rows){
+    if(!included(f,w)||!open(f))continue;
+    const eta=f.est||f.t,first=f.arr?eta:f.t-w.lead;
+    const last=f.arr?eta+1800000:Math.max(eta,f.t);
+    if(!f.arr&&['time','delay','other'].includes(f.state)&&first>now&&first>=w.start){
+      for(let i=0;i<3;i++)if(first-now<=(i+1)*1800000)openings[i]++;
+    }
+    const a=Math.max(first,now,w.start),b=Math.min(last,w.end);
+    if(a<b){edge(a,1);edge(b,-1)}
+  }
+  let peak=0,start,end,prev,active=0;
+  for(const [at,delta] of [...edges].sort(([a],[b])=>a-b)){
+    if(active>peak){peak=active;start=prev;end=at}
+    else if(active===peak&&active&&prev===end)end=at;
+    active+=delta;prev=at;
+  }
+  return {openings,peak,start,end};
+}
+export function differences(old,f){
+  if(!old)return [];
+  const fields=[];
+  if(old.gate!==f.gate)fields.push('Gate');
+  if(old.t!==f.t||old.est!==f.est||old.actual!==f.actual)fields.push('Time');
+  if(old.remark!==f.remark)fields.push('Status');
+  return fields;
 }
