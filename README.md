@@ -22,7 +22,7 @@ Set repository Actions secrets APK_KEYSTORE_BASE64 (base64-encoded PKCS12), APK_
 
 ## Flight counts
 
-All times use Asia/Tbilisi. From 09:50 the current shift ends the following morning at 11:00. Before 09:50 the current view covers the remaining time through 11:00 today. Next starts at the next 09:50.
+All times use Asia/Tbilisi. In Options, select English or ქართული and set Start and End tomorrow. The end is exclusive. If a shift ends before the next start, Current shows the upcoming shift during that gap. By default, from 09:50 the current shift ends the following morning at 11:00. Before 09:50 the current view covers the remaining time through 11:00 today. Next starts at the next 09:50.
 
 Arrivals use scheduled time. Departures qualify when the estimated two-hour check-in period overlaps the selected window. A later estimated departure extends the period. The same flight may affect adjacent shifts.
 
@@ -42,7 +42,7 @@ The Route dialog shows origin and destination in travel order. All times refer t
 
 ## In-app updates
 
-Open the toolbar download icon to refresh release information, read release notes and choose a channel. The app checks at startup with a 24-hour metadata cache. Prerelease APKs initially include development builds. Stable and Termux builds start on the stable channel. Channel selection persists. A gold icon indicates an available update.
+Open the toolbar download icon to refresh release information, read release notes and choose a channel. The app checks at startup with a 24-hour metadata cache. Prerelease APKs initially include development builds. Stable and Termux builds start on the stable channel. Channel selection persists. A new version triggers an in-app alert once per version. A gold icon remains until updated. Each new signed GitHub release includes latest.json with the version, tag, prerelease flag, APK URL, name, byte size, SHA-256 and commit.
 
 Download checks the release checksum against the GitHub asset digest when present, verifies the downloaded bytes, then checks the Android package name, version and signing certificate. Install repeats verification and opens Android's installer. If asked, allow installs from this app and return to Install. The private copy survives cancellation, permission failure and restarts. Switching channels or discovering a different current package replaces the cached selection. When offline the last known release is used. A different signing key cannot update an existing install.
 
@@ -52,6 +52,6 @@ Edit CHANGELOG.md before publishing. The native viewer supports headings, bullet
 
 Serve the published folder `docs/` directly. In Settings → Pages, choose Deploy from a branch, main, /docs. No server-side service or package installation is needed. The live address is https://tbs.usltd.ge/. To test locally, run `python3 -m http.server 8080` at the repository root and open http://localhost:8080/docs/.
 
-Select Install for a browser prompt or platform-specific instructions. On iOS, use Safari → Share → Add to Home Screen → Add. Open the installed app online and select Options → Offline access → Save both shifts offline. Confirm App files shows Ready and both shifts show saved times. Browser and installed-app data may be separate. The service worker caches the interface and up to 48 logos. The four most recent validated date ranges and settings are saved locally. Offline results show the last sync time. Missing shifts require a connection and browser storage can be cleared. The app only refreshes while visible. TAV Mobile requests use the same public client token and flight status rules as Android.
+Select Install to open the browser prompt directly when supported. Otherwise the app shows platform-specific instructions. On Android a dismissible banner links to the newest published APK, including labeled previews. The app uses the GitHub releases API for cross-origin discovery and remembers the last working link. A new service worker shows a Reload action after caching the new app files. Bump the shell version in docs/sw.js when changing offline assets. On iOS, use Safari → Share → Add to Home Screen → Add. Open the installed app online and select Options → Offline access → Save both shifts offline. Confirm App files shows Ready and both shifts show saved times. Browser and installed-app data may be separate. The service worker caches the interface and up to 48 logos. The four most recent validated date ranges and settings are saved locally. Offline results show the last sync time. Missing shifts require a connection and browser storage can be cleared. The app only refreshes while visible. TAV Mobile requests use the same public client token and flight status rules as Android.
 
 Change the shell cache version in docs/sw.js whenever modifying precached files. The Web app workflow exercises shift selection, filters, details, failed refresh and offline reload in Chromium and WebKit.

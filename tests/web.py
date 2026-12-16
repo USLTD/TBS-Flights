@@ -54,6 +54,25 @@ with sync_playwright() as pw:
     context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
     context.route('**/flights',respond)
     context.route('**/airlines-new/**',lambda route: route.abort())
+    android=browser.new_context(user_agent='Android Chrome',viewport=dict(width=320,height=680))
+    android.route('**/flights',respond)
+    android.route('**/airlines-new/**',lambda r:r.abort())
+    tag='v2.14.0-dev.10'
+    name='TBS-Flights-v2.14.0.apk'
+    apk=f'https://github.com/USLTD/TBS-Flights/releases/download/{tag}/{name}'
+    android.route('https://api.github.com/**',lambda r:r.fulfill(
+        headers={'Access-Control-Allow-Origin':'*'},
+        json=[dict(tag_name=tag,prerelease=True,assets=[dict(name=name,browser_download_url=apk),dict(name='latest.json')])]))
+    mobile=android.new_page()
+    mobile.clock.set_fixed_time('2026-12-16T15:00:00Z')
+    mobile.goto('http://127.0.0.1:%d/docs/'%server.server_port)
+    mobile.wait_for_selector('#apk[href$=".apk"]',timeout=8000)
+    assert mobile.locator('#apk').get_attribute('href')==apk
+    assert 'Preview' in mobile.locator('#apk').inner_text()
+    assert mobile.evaluate('document.documentElement.scrollWidth<=320')
+    mobile.click('#dismiss')
+    assert mobile.is_hidden('#android')
+    android.close()
     page=context.new_page()
     errors=[]
     page.on('pageerror',lambda err:errors.append(str(err)))
