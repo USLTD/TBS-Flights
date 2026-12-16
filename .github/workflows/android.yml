@@ -44,7 +44,11 @@ jobs:
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
+            sed -i "s/versionName=\"$version\"/versionName=\"$version-dev.$GITHUB_RUN_NUMBER\"/" app/src/main/AndroidManifest.xml
+          fi
           bash build.sh --release
+          cp CHANGELOG.md build/build-notes.md
           zipalign -c 4 build/aligned.apk
           unzip -tq build/aligned.apk
       - uses: actions/upload-artifact@v6
@@ -53,6 +57,7 @@ jobs:
           path: |
             build/aligned.apk
             build/mapping.txt
+            build/build-notes.md
           if-no-files-found: error
   release:
     needs: build
@@ -99,4 +104,4 @@ jobs:
             tag="$tag-dev.$GITHUB_RUN_NUMBER"
             flags+=(--prerelease --latest=false)
           fi
-          gh release create "$tag" "$apk" "$apk.sha256" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "TBS Flights $tag" --generate-notes "${flags[@]}"
+          gh release create "$tag" "$apk" "$apk.sha256" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "TBS Flights $tag" --notes-file build-notes.md "${flags[@]}"

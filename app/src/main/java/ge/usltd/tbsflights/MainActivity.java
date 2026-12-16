@@ -25,6 +25,7 @@ import java.util.concurrent.*;
 public final class MainActivity extends Activity {
     private final ExecutorService coordinator=Executors.newSingleThreadExecutor(), network=Executors.newFixedThreadPool(2);
     private final Handler handler=new Handler(Looper.getMainLooper());
+    private Updates updates;
     private AirlineLogos logos;
     private SharedPreferences prefs,cache;
     private boolean next,showAll,summary,auto=true,active,busy,dark;
@@ -107,6 +108,9 @@ public final class MainActivity extends Activity {
         LinearLayout root=col();root.setBackgroundColor(bg);
         LinearLayout top=row();top.setPadding(dp(12),0,dp(2),0);top.setBackgroundColor(accent);top.setMinimumHeight(dp(48));
         TextView title=text("TBS Flights",18,Color.WHITE,true);leading(title,"plane",Color.WHITE,23);weighted(top,title);
+        ImageButton update=action("update","App updates");
+        top.addView(update,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        updates=new Updates(this,update);
         refresh=action("refresh","Refresh flights");top.addView(refresh,new LinearLayout.LayoutParams(dp(48),dp(48)));refresh.setOnClickListener(v->refresh());
         filter=action("settings","Options");top.addView(filter,new LinearLayout.LayoutParams(dp(48),dp(48)));filter.setOnClickListener(v->filters());add(root,top);
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setIndeterminate(true);root.addView(progress,new LinearLayout.LayoutParams(-1,dp(2)));progress.setVisibility(View.INVISIBLE);
@@ -328,5 +332,5 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume(){super.onResume();active=true;handler.removeCallbacks(tick);handler.postDelayed(tick,1000);}
     @Override protected void onPause(){active=false;handler.removeCallbacks(tick);super.onPause();}
-    @Override protected void onDestroy(){generation++;active=false;handler.removeCallbacksAndMessages(null);coordinator.shutdownNow();network.shutdownNow();logos.close();super.onDestroy();}
+    @Override protected void onDestroy(){generation++;active=false;handler.removeCallbacksAndMessages(null);coordinator.shutdownNow();network.shutdownNow();updates.close();logos.close();super.onDestroy();}
 }

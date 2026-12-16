@@ -39,3 +39,11 @@ The app keeps 48 decoded thumbnails in memory and up to 8 MiB of original images
 Flight details decode a larger airline image from the cached original (up to 2048 px). Tap the image to expand it.
 
 The Route dialog shows origin and destination in travel order. All times refer to Tbilisi. The displayed offset uses actual time when present, otherwise estimated time, compared with schedule.
+
+## In-app updates
+
+Open the toolbar download icon to refresh release information, read release notes and choose a channel. The app checks at startup with a 24-hour metadata cache. Prerelease APKs initially include development builds. Stable and Termux builds start on the stable channel. Channel selection persists. A gold icon indicates an available update.
+
+Download checks the release checksum against the GitHub asset digest when present, verifies the downloaded bytes, then checks the Android package name, version and signing certificate. Install repeats verification and opens Android's installer. If asked, allow installs from this app and return to Install. The private copy survives cancellation, permission failure and restarts. Switching channels or discovering a different current package replaces the cached selection. When offline the last known release is used. A different signing key cannot update an existing install.
+
+Edit CHANGELOG.md before publishing. The native viewer supports headings, bullets, bold, inline code and GitHub links. Main builds stamp the dev run number into versionName so successive prereleases can update each other. Keep increasing versionCode and versionName for stable releases.
