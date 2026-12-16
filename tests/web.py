@@ -59,7 +59,14 @@ with sync_playwright() as pw:
     assert page.locator('.flight').count()==6
     server.shutdown()
     server.server_close()
-    context.set_offline(True)
+    if sys.argv[1]=='webkit':
+        # WebKit's network emulation aborts navigation before the worker.
+        # The origin is already shut down. Disable API access for the new page.
+        context.unroute_all()
+        page.add_init_script("""Object.defineProperty(navigator,'onLine',{value:false});
+            window.fetch=()=>Promise.reject(new TypeError('offline'));""")
+    else:
+        context.set_offline(True)
     page.reload(wait_until='domcontentloaded')
     page.wait_for_selector('.flight')
     assert page.locator('.flight').count()==6
