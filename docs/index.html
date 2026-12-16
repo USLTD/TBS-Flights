@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#143854">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TBS Flights">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" href="./icon-192.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="stylesheet" href="./style.css">
+<title>TBS Flights</title>
+</head>
+<body>
+<header><div class="bar"><h1><i data-icon="plane"></i>TBS Flights</h1>
+<button id="sync" aria-label="Refresh flights"><i data-icon="refresh"></i></button>
+<button id="options" aria-label="Options and installation"><i data-icon="settings"></i></button></div></header>
+<main>
+<section class="panel">
+<nav id="shift" aria-label="Shift"><button>Current shift</button><button>Next shift</button></nav>
+<div class="range"><i data-icon="calendar"></i><span id="period"></span><button id="stamp" aria-live="polite">Loading…</button></div>
+<div id="counts"></div><div id="metrics"></div>
+<nav id="direction" aria-label="Direction"><button>Both</button><button><i data-icon="arrive"></i>ARR</button><button><i data-icon="depart"></i>DEP</button></nav>
+<div class="tools"><label><i data-icon="search"></i><input type="search" placeholder="Flight, airline or city" aria-label="Find flights" id="query"></label><button id="scope"></button></div>
+</section>
+<div id="notice" role="status"></div>
+<section id="board" aria-label="Flights"></section>
+</main>
+<dialog id="details"></dialog>
+<dialog id="prefs"><form method="dialog">
+<div class="bar"><h2>Options</h2><button aria-label="Close"><i data-icon="close"></i></button></div>
+<div class="settings">
+<label>Refresh every 2 minutes<input id="auto" type="checkbox"></label>
+<label>Summary only<input type="checkbox" id="summary"></label>
+<label>Airline name or code<input id="air" type="text"></label>
+<label>Airport or city<input id="city" type="text"></label>
+<label>Flight number<input id="flight" type="text"></label>
+<button id="clear" type="button">Clear filters</button>
+<section id="install"><h3>Install TBS Flights</h3><p>On iPhone or iPad, open this page in Safari. Tap Share, then Add to Home Screen. Enable Open as Web App if shown and tap Add.</p></section>
+<p id="storage"></p><button class="primary">Done</button>
+</div></form></dialog>
+<dialog id="info"><form method="dialog" class="settings"><h2>Flight data</h2><p id="infoText"></p><button class="primary">Close</button></form></dialog>
+<script type="module" src="./app.js"></script>
+</body></html>

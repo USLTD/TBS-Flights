@@ -47,3 +47,11 @@ Open the toolbar download icon to refresh release information, read release note
 Download checks the release checksum against the GitHub asset digest when present, verifies the downloaded bytes, then checks the Android package name, version and signing certificate. Install repeats verification and opens Android's installer. If asked, allow installs from this app and return to Install. The private copy survives cancellation, permission failure and restarts. Switching channels or discovering a different current package replaces the cached selection. When offline the last known release is used. A different signing key cannot update an existing install.
 
 Edit CHANGELOG.md before publishing. The native viewer supports headings, bullets, bold, inline code and GitHub links. Main builds stamp the dev run number into versionName so successive prereleases can update each other. Keep increasing versionCode and versionName for stable releases.
+
+## Offline-first web app
+
+Serve the published folder `docs/` directly. In Settings → Pages, choose Deploy from a branch, main, /docs. No server-side service or package installation is needed. The default address is https://usltd.github.io/TBS-Flights/. To test locally, run `python3 -m http.server 8080` at the repository root and open http://localhost:8080/docs/.
+
+On iOS, use Safari → Share → Add to Home Screen → Add. Launch the installed app online first and load each shift you need. The Options panel shows whether the offline app is ready. The service worker caches the interface and up to 48 logos. The four most recent validated date ranges and settings are saved locally. Offline results show the last sync time. Missing shifts require a connection and browser storage can be cleared. The app only refreshes while visible. TAV Mobile requests use the same public client token and flight status rules as Android.
+
+Change the shell cache version in docs/sw.js whenever modifying precached files. The Web app workflow exercises shift selection, filters, details, failed refresh and offline reload in Chromium and WebKit.

@@ -1,0 +1,25 @@
+name: Web app
+on:
+  push:
+    branches: [main]
+    paths: ['docs/**','tests/web.py','.github/workflows/web.yml']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m pip install playwright==1.55.0
+          python3 -m playwright install --with-deps ${{ matrix.engine }}
+          python3 tests/web.py ${{ matrix.engine }}

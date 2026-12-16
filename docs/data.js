@@ -1,0 +1,80 @@
+// All TAV schedule strings are local to Tbilisi (UTC+04).
+const hour=3600000,day=24*hour,offset=4*hour;
+export const clock=t=>new Date(t+offset).toISOString().slice(11,16);
+export function date(t,year=false){
+  const [y,m,d]=new Date(t+offset).toISOString().slice(0,10).split('-');
+  return year?d+'.'+m+'.'+y:d+'/'+m;
+}
+export const stamp=t=>date(t)+' '+clock(t);
+export function parse(s){
+  const m=/^(\d\d)\.(\d\d)\.(\d{4}) (\d\d):(\d\d)(?::(\d\d))?$/.exec(s?.trim()||'');
+  if(!m)return null;
+  const [,d,mo,y,h,min,sec]=m,t=Date.UTC(+y,mo-1,+d,+h,+min,+(sec||0))-offset;
+  return date(t,true)+' '+clock(t)===m[0].slice(0,16)?t:null;
+}
+export function period(now,next){
+  const today=Math.floor((now+offset)/day)*day-offset,change=today+590*60000;
+  const start=next?change+(now>=change?day:0):Math.min(now,change);
+  const end=today+11*hour+(now>=change?day:0)+(next?day:0);
+  const from=date(start,true),to=date(end-1,true);
+  return {start,end,from,to,key:from+'_'+to};
+}
+export function included(f,w){
+  return f.arr?f.t>=w.start&&f.t<w.end:f.t-2*hour<w.end&&Math.max(f.t,f.est||0)>w.start;
+}
+export function state(remark,arr){
+  const s=remark.trim().toUpperCase().replace(/\s+/g,' ');
+  if(s==='GATE CLOSED')return 'closed';
+  if(s==='COUNTER OPEN')return 'counter';
+  if(s==='BOARDING')return 'boarding';
+  if(['FINAL CALL','LAST CALL'].includes(s))return 'call';
+  if(['CANCELLED','CANCELED'].includes(s))return 'cancel';
+  if(s==='DIVERTED')return 'divert';
+  if(arr?s==='LANDED':['DEPARTED','TAKEN OFF'].includes(s))return 'done';
+  if(s==='GO TO GATE')return 'gate';
+  if(s.endsWith('DELAYED'))return 'delay';
+  return s==='ON TIME'?'time':'other';
+}
+export const open=f=>!['done','cancel','divert','closed'].includes(f.state);
+export function counts(rows){
+  const c={remaining:0,counter:0,boarding:0,call:0,done:0,cancel:0,divert:0};
+  for(const f of rows)if(f.state!=='closed')c[Object.hasOwn(c,f.state)?f.state:'remaining']++;
+  c.total=c.remaining+c.done+c.cancel+c.divert;
+  return c;
+}
+export function unpack(body,leg,w){
+  if(body.result!==true)throw Error('TAV rejected the request');
+  let data=body.data;
+  if(typeof data==='string'){
+    if(data.trim().startsWith('<')){
+      if(/<!DOCTYPE/i.test(data))throw Error('Invalid response');
+      const xml=new DOMParser().parseFromString(data,'application/xml');
+      data=xml.getElementsByTagNameNS('*','return')[0]?.textContent;
+    }
+    data=JSON.parse(data);
+  }
+  const arr=leg==='ARR',side=arr?'origin':'destination';
+  if(!data?.flights||typeof data.flights!=='object')throw Error('No flight data');
+  return [].concat(data.flights).map(r=>{
+    const t=parse(r.stad),code=r.airlineIata||'',n=String(r.flightNumber||'');
+    if(r.flightLeg!==(arr?'ARRIVAL':'DEPARTURE')||!t||![w.from,w.to].includes(date(t,true)))throw Error('Invalid flight data');
+    const p=r.path?.[side],route=p?.[side+'Iata']||'',city=p?.[side+'En']||'';
+    const num=n.startsWith(code)?n:code+n,remark=(r.remark?.remarkEn||'').trim();
+    const file=(r.airlineImage||'').replace(/^https?:\/\/mobileapp\.tavitlab\.com\/airlines(-new)?\//i,'');
+    const logo=/^[a-z0-9_-]{1,48}\.(gif|png)$/i.test(file)?file.slice(0,-4):/^[a-z0-9]{2}$/i.test(code)?code:'';
+    return {arr,t,est:parse(r.etad),actual:parse(r.atad),num,city,route,logo,code,remark,state:state(remark,arr),
+      airline:r.airlineName||'',gate:r.gate||'',checkin:r.checkin||'',carousel:r.carousel||'',
+      key:leg+'|'+(r.afskey||[num,t,route].join('|'))};
+  });
+}
+export async function flights(w,signal){
+  async function request(leg){
+    const soapData='<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ser="http://services.ws.fi.tav.aero"><soapenv:Header/><soapenv:Body><ser:getList><code>TBS</code><flightType></flightType><flightLeg>'+leg+'</flightLeg><minStad>'+w.from+' 00:00</minStad><maxStad>'+w.to+' 23:59</maxStad><airlineIataCode></airlineIataCode><flightNumber></flightNumber></ser:getList></soapenv:Body></soapenv:Envelope>';
+    const res=await fetch('https://flightinfo.tavtechnologies.aero/flights',{method:'POST',signal,redirect:'error',credentials:'omit',
+      headers:{'Content-Type':'application/json',Authorization:'Token e0938c16afb1c3500843a29bab314d8b'},body:JSON.stringify({soapData})});
+    if(!res.ok)throw Error('TAV HTTP '+res.status);
+    return unpack(await res.json(),leg,w);
+  }
+  const rows=(await Promise.all(['ARR','DEP'].map(request))).flat();
+  return [...new Map(rows.map(f=>[f.key,f])).values()].sort((a,b)=>a.t-b.t);
+}
