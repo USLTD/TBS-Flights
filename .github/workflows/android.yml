@@ -121,3 +121,19 @@ jobs:
           pathlib.Path('latest.json').write_text(json.dumps(metadata, indent=2) + '\n')
           PYTHON
           gh release create "$tag" "$apk" "$apk.sha256" latest.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "TBS Flights $tag" --notes-file build-notes.md "${flags[@]}"
+
+  density:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Measure flight rows on Android 14
+        run: |
+          sudo chown "$USER" /dev/kvm
+          bash tests/density.sh

@@ -1,3 +1,8 @@
+## 2.15.1
+
+- Compact, Normal and Comfortable now resize the whole flight board, including the summary, controls, badges, times and airline logos.
+- Apply a layout in Options to rebuild the board with the selected spacing.
+
 ## 2.15.0
 
 - Tap a status count, swipe between directions or pull down to refresh.

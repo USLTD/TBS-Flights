@@ -45,7 +45,7 @@ public final class MainActivity extends Activity {
         prefs=getSharedPreferences("settings",MODE_PRIVATE);
         black=prefs.getBoolean("black",false);
         lead=prefs.getInt("lead",120);
-        density=prefs.getInt("density",1);
+        density=Math.max(0,Math.min(2,prefs.getInt("density",1)));
         grouped=prefs.getBoolean("grouped",false);
         pins.addAll(prefs.getStringSet("pins",Collections.emptySet()));
         dark=black||(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;setTheme(dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);super.onCreate(state);
@@ -60,6 +60,10 @@ public final class MainActivity extends Activity {
         next=prefs.getBoolean("next",false);direction=prefs.getInt("direction",0);showAll=prefs.getBoolean("all",false);summary=prefs.getBoolean("summary",false);auto=prefs.getBoolean("auto",true);airline=prefs.getString("airline","");route=prefs.getString("route","");flight=prefs.getString("flight","");
         logos=new AirlineLogos(getCacheDir());
         buildUi();render();refresh();WatchJob.schedule(this);
+    }
+    // Density affects the board. Platform font scaling and natural wrapping remain enabled.
+    private int sizeFor(int compact,int normal,int comfortable){
+        return density==0?compact:density==2?comfortable:normal;
     }
     private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
     private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(tr(s));t.setTextSize(size*Math.max(.9f,Math.min(1.1f,getResources().getConfiguration().screenWidthDp/380f)));t.setTextColor(color);t.setIncludeFontPadding(false);if(bold)t.setTypeface(null,Typeface.BOLD);return t;}
@@ -88,15 +92,16 @@ public final class MainActivity extends Activity {
     private GradientDrawable shape(int fill,int stroke,int radius){GradientDrawable d=new GradientDrawable();d.setColor(fill);d.setCornerRadius(dp(radius));if(stroke!=0)d.setStroke(dp(1),stroke);return d;}
     private void styleBadge(TextView t,String glyph,int color){
         t.setTextColor(readable(color));t.setBackground(shape(mix(headerBg,color,dark?0.16f:0.10f),mix(headerBg,color,0.38f),4));
-        t.setPadding(dp(5),dp(3),dp(5),dp(3));t.setMinHeight(dp(20));t.setGravity(Gravity.CENTER);
-        t.setCompoundDrawablesRelative(glyph==null?null:icon(glyph,color,13),null,null,null);t.setCompoundDrawablePadding(dp(3));
+        int h=dp(sizeFor(4,5,7)),v=dp(sizeFor(1,3,5));
+        t.setPadding(h,v,h,v);t.setMinHeight(dp(sizeFor(17,22,27)));t.setGravity(Gravity.CENTER);
+        t.setCompoundDrawablesRelative(glyph==null?null:icon(glyph,color,sizeFor(11,13,15)),null,null,null);t.setCompoundDrawablePadding(dp(3));
     }
-    private TextView badge(String value,String glyph,int color,int size){TextView t=text(value,size,color,true);styleBadge(t,glyph,color);return t;}
+    private TextView badge(String value,String glyph,int color,int size){TextView t=text(value,Math.max(10,size+sizeFor(-1,0,2)),color,true);styleBadge(t,glyph,color);return t;}
     private void cell(LinearLayout parent,View view,float weight){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,weight);if(parent.getChildCount()>0)lp.leftMargin=dp(3);parent.addView(view,lp);}
     private RadioGroup segments(String[] labels,String[] icons,int base,int selected){
         RadioGroup g=new RadioGroup(this);g.setOrientation(RadioGroup.HORIZONTAL);g.setPadding(0,dp(3),0,dp(3));
         for(int i=0;i<labels.length;i++){
-            RadioButton b=new RadioButton(this);b.setId(base+i);b.setText(tr(labels[i]));b.setTextSize(12);b.setTypeface(null,Typeface.BOLD);b.setIncludeFontPadding(false);b.setGravity(Gravity.CENTER);b.setButtonDrawable((Drawable)null);b.setMinHeight(0);b.setMinimumHeight(0);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(5),dp(5),dp(5),dp(5));b.setMinHeight(dp(36));b.setSingleLine(false);b.setEllipsize(null);
+            RadioButton b=new RadioButton(this);b.setId(base+i);b.setText(tr(labels[i]));b.setTextSize(base==1200?12:sizeFor(11,12,14));b.setTypeface(null,Typeface.BOLD);b.setIncludeFontPadding(false);b.setGravity(Gravity.CENTER);b.setButtonDrawable((Drawable)null);b.setMinHeight(0);b.setMinimumHeight(0);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(5),dp(5),dp(5),dp(5));b.setMinHeight(dp(base==1200?40:sizeFor(32,38,46)));b.setSingleLine(false);b.setEllipsize(null);
             StateListDrawable states=new StateListDrawable();states.addState(new int[]{android.R.attr.state_checked},shape(black?0xff20384d:accent,0,5));states.addState(new int[]{},shape(bg,dividerColor,5));
             b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x337f9fbd),states,shape(Color.WHITE,0,5)));
             ColorStateList colors=new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{Color.WHITE,fg});b.setTextColor(colors);
@@ -106,12 +111,12 @@ public final class MainActivity extends Activity {
     }
     private final class CountRow extends LinearLayout{
         final TextView label,counterOpen,boarding,lastCall;final String name;
-        CountRow(String name,String glyph,int color,boolean large){super(MainActivity.this);this.name=tr(name);setOrientation(HORIZONTAL);setGravity(Gravity.CENTER_VERTICAL);setPadding(0,dp(2),0,dp(2));
-            label=text(this.name+" —",large?14:13,color,true);if(glyph!=null)leading(label,glyph,color,16);addView(label,new LinearLayout.LayoutParams(0,-2,2.1f));
+        CountRow(String name,String glyph,int color,boolean large){super(MainActivity.this);this.name=tr(name);setOrientation(HORIZONTAL);setGravity(Gravity.CENTER_VERTICAL);setPadding(0,dp(sizeFor(1,2,3)),0,dp(sizeFor(1,2,3)));
+            label=text(this.name+" —",large?sizeFor(13,14,16):sizeFor(12,13,15),color,true);if(glyph!=null)leading(label,glyph,color,16);addView(label,new LinearLayout.LayoutParams(0,-2,2.1f));
             counterOpen=badge("—","counter",0xff6f58e7,12);boarding=badge("—","boarding",0xffff0000,12);lastCall=badge("—","last_call",0xffff0000,12);
             if(large){
                 for(String heading:new String[]{"Counter","Boarding","Last call"}){
-                    TextView title=text(heading,10,muted,true);
+                    TextView title=text(heading,sizeFor(10,11,12),muted,true);
                     title.setGravity(Gravity.CENTER);
                     cell(this,title,1);
                 }
@@ -126,7 +131,7 @@ public final class MainActivity extends Activity {
             show(null);
         }
         private void bind(TextView v,FlightLogic.State state){
-            v.setMinHeight(dp(30));
+            v.setMinHeight(dp(sizeFor(27,32,39)));
             v.setOnClickListener(view->{
                 String value=name+" · "+category(state);
                 badgeFilter=badgeFilter.equals(value)?"":value;
@@ -164,7 +169,7 @@ public final class MainActivity extends Activity {
         LinearLayout metrics=row();metrics.setPadding(0,dp(3),0,dp(2));totals=new TextView[]{badge("— total","list",muted,11),badge("— done","check",departureColor,11),badge("— cancel","cancel",0xffd84a4a,11),badge("— divert","divert",0xffb07830,11)};for(TextView t:totals)cell(metrics,t,1);add(header,metrics);
         // Preserve list space on short displays and at large accessibility scales.
         Configuration config=getResources().getConfiguration();
-        if(config.screenHeightDp/config.fontScale>=560){
+        if(config.screenHeightDp/config.fontScale>=sizeFor(500,560,640)){
             add(root,header);
             header=col();
             header.setPadding(dp(8),0,dp(8),dp(4));
@@ -175,7 +180,7 @@ public final class MainActivity extends Activity {
         pinned=badge("Pinned","plane",muted,11);
         groupButton=badge("Group by hour","list",muted,11);
         for(TextView v:new TextView[]{outlook,pinned,groupButton}){
-            v.setMinHeight(dp(38));cell(actions,v,v==outlook?1.4f:1);
+            v.setMinHeight(dp(sizeFor(33,39,47)));cell(actions,v,v==outlook?1.4f:1);
         }
         add(header,actions);
         outlook.setOnClickListener(v->new AlertDialog.Builder(this).setTitle(tr("Outlook")).setMessage(forecast).setPositiveButton(tr("Close"),null).show());
@@ -236,9 +241,12 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(tr("Options")).setIcon(icon("settings",muted,24)).setView(scroll).setPositiveButton(tr("Apply"),(d,w)->{showAll=aAll.isChecked();summary=aSummary.isChecked();auto=aAuto.isChecked();airline=a.getText().toString().trim();route=r.getText().toString().trim();flight=f.getText().toString().trim();saveSettings();
             startMin=minutes[0];endMin=minutes[1];
             resetList();lead=(slider.getProgress()+1)*15;
-            density=layout.getCheckedRadioButtonId()-1200;
+            int selected=layout.getCheckedRadioButtonId()-1200;
+            boolean resize=selected>=0&&selected<=2&&selected!=density;
+            if(resize)density=selected;
             prefs.edit().putInt("lead",lead).putInt("density",density).putBoolean("black",amoled.isChecked()).putInt("startMin",startMin).putInt("endMin",endMin).putBoolean("ka",language.isChecked()).apply();
-            if(language.isChecked()!=Ui.ka||amoled.isChecked()!=black)recreate();else refresh();
+            // Recreate fixed summary views as well as the adapter on a density change.
+            if(resize||language.isChecked()!=Ui.ka||amoled.isChecked()!=black)recreate();else refresh();
         }).setNeutralButton(tr("Clear filters"),(d,w)->{resetList();airline=route=flight="";showAll=aAll.isChecked();summary=aSummary.isChecked();auto=aAuto.isChecked();saveSettings();render();}).setNegativeButton(tr("Cancel"),null).show();
     }
     private static String time(Long t){return t==null?"—":FlightLogic.fmt(t,"dd/MM HH:mm");}
@@ -567,32 +575,32 @@ public final class MainActivity extends Activity {
         public View getView(int i,View recycled,android.view.ViewGroup parent){
             if(getItem(i) instanceof String){
                 String key=(String)getItem(i);
-                TextView title=text((folded.contains(key)?"▸ ":"▾ ")+key+" · "+sizes.get(key),13,arrivalColor,true);
-                title.setBackgroundColor(headerBg);pad(title,9);return title;
+                TextView title=text((folded.contains(key)?"▸ ":"▾ ")+key+" · "+sizes.get(key),sizeFor(12,13,15),arrivalColor,true);
+                title.setBackgroundColor(headerBg);pad(title,sizeFor(6,9,13));return title;
             }
-            int gap=new int[]{2,4,9}[density];
-            LinearLayout item=recycled instanceof LinearLayout?(LinearLayout)recycled:row();item.removeAllViews();item.setPadding(dp(8),dp(gap),dp(8),dp(gap));item.setMinimumHeight(dp(48));item.setBackgroundColor(i%2==0?bg:mix(bg,headerBg,0.43f));
+            int gap=sizeFor(2,6,11);
+            LinearLayout item=recycled instanceof LinearLayout?(LinearLayout)recycled:row();item.removeAllViews();item.setPadding(dp(8),dp(gap),dp(8),dp(gap));item.setMinimumHeight(dp(sizeFor(48,66,86)));item.setBackgroundColor(i%2==0?bg:mix(bg,headerBg,0.43f));
             Flight f=(Flight)getItem(i);FlightLogic.Status s=f.status(System.currentTimeMillis());int dirColor=f.arrival?arrivalColor:departureColor;
-            LinearLayout directionBox=col();directionBox.setGravity(Gravity.CENTER);directionBox.setBackground(shape(mix(bg,dirColor,0.10f),0,5));directionBox.setPadding(dp(3),dp(3),dp(3),dp(3));ImageView directionIcon=new ImageView(MainActivity.this);directionIcon.setImageDrawable(icon("plane",dirColor,20));directionIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            LinearLayout directionBox=col();directionBox.setGravity(Gravity.CENTER);directionBox.setBackground(shape(mix(bg,dirColor,0.10f),0,5));pad(directionBox,sizeFor(2,3,4));ImageView directionIcon=new ImageView(MainActivity.this);directionIcon.setImageDrawable(icon("plane",dirColor,sizeFor(16,20,25)));directionIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
             logos.bind(directionIcon,f.logo);
-            directionBox.addView(directionIcon,new LinearLayout.LayoutParams(dp(26),dp(22)));TextView directionText=text(f.arrival?"ARR":"DEP",9,dirColor,true);directionText.setGravity(Gravity.CENTER);
+            directionBox.addView(directionIcon,new LinearLayout.LayoutParams(dp(sizeFor(22,26,32)),dp(sizeFor(17,23,29))));TextView directionText=text(f.arrival?"ARR":"DEP",sizeFor(9,10,11),dirColor,true);directionText.setGravity(Gravity.CENTER);
             directionText.setCompoundDrawablesRelative(icon(f.arrival?"arrive":"depart",dirColor,12),null,null,null);
             directionText.setCompoundDrawablePadding(dp(2));
-            directionBox.addView(directionText,new LinearLayout.LayoutParams(-2,-2));directionBox.setContentDescription((f.arrival?tr("Arrival")+" ":tr("Departure")+" ")+f.airline);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(dp(42),-2);bp.rightMargin=dp(7);item.addView(directionBox,bp);
-            LinearLayout left=col();TextView primary=text("",12+2*density,fg,true);SpannableStringBuilder line=new SpannableStringBuilder((pins.contains(f.key)?"★ ":"")+f.number+"  ");colored(line,f.route,dirColor);primary.setText(line);add(left,primary);
-            TextView remark=badge(s.displayLabel(),statusIcon(s),s.color,11);remark.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-2,-2);rp.topMargin=dp(2);left.addView(remark,rp);
+            directionBox.addView(directionText,new LinearLayout.LayoutParams(-2,-2));directionBox.setContentDescription((f.arrival?tr("Arrival")+" ":tr("Departure")+" ")+f.airline);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(dp(sizeFor(40,47,54)),-2);bp.rightMargin=dp(sizeFor(4,7,9));item.addView(directionBox,bp);
+            LinearLayout left=col();TextView primary=text("",sizeFor(13,15,18),fg,true);SpannableStringBuilder line=new SpannableStringBuilder((pins.contains(f.key)?"★ ":"")+f.number+"  ");colored(line,f.route,dirColor);primary.setText(line);add(left,primary);
+            TextView remark=badge(s.displayLabel(),statusIcon(s),s.color,11);remark.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-2,-2);rp.topMargin=dp(sizeFor(1,3,5));left.addView(remark,rp);
             if(changed.containsKey(f.key))add(left,text("↻ "+changed.get(f.key),11,dark?0xffffcf71:0xff945000,true));
             weighted(item,left);
-            boolean compact=getResources().getConfiguration().screenWidthDp<370||getResources().getConfiguration().fontScale>1.15f;
-            LinearLayout right=col();right.setGravity(Gravity.END);right.setPadding(dp(5),0,0,0);TextView scheduled=text(time(f.scheduled),13,fg,true);scheduled.setGravity(Gravity.END);scheduled.setHorizontallyScrolling(false);
+            boolean stack=getResources().getConfiguration().screenWidthDp/getResources().getConfiguration().fontScale<sizeFor(320,365,410);
+            LinearLayout right=col();right.setGravity(Gravity.END);right.setPadding(dp(5),0,0,0);TextView scheduled=text(time(f.scheduled),sizeFor(12,14,16),fg,true);scheduled.setGravity(Gravity.END);scheduled.setHorizontallyScrolling(false);
             int dateWidth=(int)Math.ceil(scheduled.getPaint().measureText(scheduled.getText().toString()))+dp(5);
-            right.addView(scheduled,new LinearLayout.LayoutParams(compact?-1:dateWidth,-2));
+            right.addView(scheduled,new LinearLayout.LayoutParams(stack?-1:dateWidth,-2));
             long leftMin=((f.estimated==null?f.scheduled:f.estimated)-System.currentTimeMillis()+59999)/60000;
             if(leftMin>0&&f.actual==null&&s.state.isOpen()){
-                TextView countdown=text("−"+leftMin+" "+tr("min"),11,muted,false);
+                TextView countdown=text("−"+leftMin+" "+tr("min"),sizeFor(10,11,13),muted,false);
                 countdown.setGravity(Gravity.END);right.addView(countdown);
             }
-            LinearLayout sub=compact?col():row();sub.setGravity(Gravity.END);if(f.estimated!=null&&f.estimated!=f.scheduled){TextView est=badge(FlightLogic.fmt(f.estimated,"HH:mm"),"clock",s.delayed?0xffc98420:muted,10);sub.addView(est);}if(!f.gate.isEmpty()){TextView gate=badge(f.gate,"gate",muted,10);gate.setContentDescription(tr("Gate")+" "+f.gate);gate.setMaxWidth(dp(68));LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-2,-2);if(sub.getChildCount()>0)gp.leftMargin=dp(3);sub.addView(gate,gp);}if(sub.getChildCount()>0){LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-2,-2);sp.topMargin=dp(2);right.addView(sub,sp);}if(compact)cell(item,right,.9f);else item.addView(right,new LinearLayout.LayoutParams(-2,-2));return item;
+            LinearLayout sub=stack?col():row();sub.setGravity(Gravity.END);if(f.estimated!=null&&f.estimated!=f.scheduled){TextView est=badge(FlightLogic.fmt(f.estimated,"HH:mm"),"clock",s.delayed?0xffc98420:muted,10);sub.addView(est);}if(!f.gate.isEmpty()){TextView gate=badge(f.gate,"gate",muted,10);gate.setContentDescription(tr("Gate")+" "+f.gate);gate.setMaxWidth(dp(68));LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-2,-2);if(sub.getChildCount()>0){if(stack)gp.topMargin=dp(2);else gp.leftMargin=dp(3);}sub.addView(gate,gp);}if(sub.getChildCount()>0){LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-2,-2);sp.topMargin=dp(sizeFor(1,2,4));right.addView(sub,sp);}if(stack)cell(item,right,.9f);else item.addView(right,new LinearLayout.LayoutParams(-2,-2));return item;
         }
     }
     @Override public void onRequestPermissionsResult(int id,String[] permissions,int[] result){
