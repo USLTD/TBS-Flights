@@ -48,11 +48,17 @@ with sync_playwright() as pw:
     page.fill('#query','G9298')
     assert page.locator('.flight').count()==1
     page.fill('#query','')
-    context.unroute('**/flights')
-    context.route('**/flights',lambda r:r.abort())
+    # Simulate an explicit API failure even when WebKit delegates HTTP to the worker.
+    page.evaluate('''() => {
+        const original=window.fetch;
+        window.fetch=(url,opts)=>String(url).endsWith('/flights')?
+            Promise.resolve(new Response('',{status:503})):original(url,opts);
+    }''')
     page.click('#sync')
     page.wait_for_function("document.querySelector('#notice').textContent.includes('failed')")
     assert page.locator('.flight').count()==6
+    server.shutdown()
+    server.server_close()
     context.set_offline(True)
     page.reload(wait_until='domcontentloaded')
     page.wait_for_selector('.flight')
