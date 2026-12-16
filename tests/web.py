@@ -5,16 +5,41 @@ from playwright.sync_api import sync_playwright
 class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*args): pass
 
+from pathlib import Path
+import json, struct, re
+root=Path('docs')
+manifest=json.loads((root/'manifest.webmanifest').read_text())
+assert manifest['name'] and manifest['short_name']
+assert manifest['display']=='standalone'
+assert manifest['start_url']==manifest['scope']==manifest['id']=='./'
+assert manifest.get('prefer_related_applications') is False
+shell=(root/'sw.js').read_text()
+html=(root/'index.html').read_text()
+assert 'rel="manifest" href="./manifest.webmanifest"' in html
+assert 'rel="apple-touch-icon" href="./apple-touch-icon.png"' in html
+assert {'192x192','512x512'} <= {i['sizes'] for i in manifest['icons'] if i.get('purpose','any')=='any'}
+assert any(i.get('purpose')=='maskable' for i in manifest['icons'])
+for i in manifest['icons']+[dict(src='./apple-touch-icon.png',sizes='180x180')]:
+    png=(root/i['src']).read_bytes()
+    assert png.startswith(b'\x89PNG\r\n\x1a\n')
+    assert '%dx%d'%struct.unpack('>II',png[16:24])==i['sizes']
+    assert i['src'] in shell
+for p in root.iterdir():
+    if p.suffix in ['.js','.html','.css','.webmanifest'] and p.name!='sw.js':
+        assert './'+p.name in shell,p.name
+print('Manifest, touch icon, install icons and offline assets verified.')
+
 def respond(route):
     headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'POST'}
     if route.request.method=='OPTIONS':
         return route.fulfill(status=204,headers=headers)
+    date='17.12.2026' if '<minStad>17.12.2026' in route.request.post_data else '16.12.2026'
     arr='>ARR<' in route.request.post_data
     rows=[]
     for i,status in enumerate(['ON TIME','GATE CLOSED','BOARDING','COUNTER OPEN','FINAL CALL','CANCELLED']):
         rows.append(dict(afskey=str(i),flightLeg='ARRIVAL' if arr else 'DEPARTURE',
             airlineIata='G9',flightNumber=str(298+i),airlineName='Air Arabia',
-            stad='16.12.2026 21:20',etad='16.12.2026 22:35',gate='102',
+            stad=date+' 21:20',etad=date+' 22:35',gate='102',
             path=dict(origin=dict(originIata='SHJ',originEn='SHARJAH'),destination=dict(destinationIata='SHJ',destinationEn='SHARJAH')),
             remark={'remarkEn':status}))
     payload='<Envelope><return>'+json.dumps(dict(flights=rows))+'</return></Envelope>'
@@ -32,10 +57,27 @@ with sync_playwright() as pw:
     page.on('pageerror',lambda err:errors.append(str(err)))
     page.on('console',lambda msg: print(msg.text[:180]) if msg.type=='error' else None)
     page.set_default_timeout(12000)
+    context.add_init_script("""Object.defineProperty(navigator,"userAgent",{value:"iPhone Safari"})""")
     page.clock.set_fixed_time('2026-12-16T15:00:00Z')
     page.goto('http://127.0.0.1:%d/docs/'%server.server_port)
     page.wait_for_selector('.flight')
     page.wait_for_function('!!navigator.serviceWorker.controller')
+    page.click('#install')
+    page.wait_for_function("document.querySelector('#storage').innerText.includes('Ready')")
+    assert 'Add to Home Screen' in page.locator('#steps').inner_text()
+    page.click('#prepare')
+    page.wait_for_function("document.querySelector('#result').textContent.includes('Both schedules saved')")
+    page.evaluate("""() => {
+        let event=new Event('beforeinstallprompt',{cancelable:true});
+        event.prompt=async()=>{window.prompted=true};
+        event.userChoice=Promise.resolve({outcome:'dismissed'});
+        window.dispatchEvent(event);
+    }""")
+    page.click('#prompt')
+    assert page.evaluate("window.prompted")
+    page.click('#setup .bar button')
+    page.evaluate("window.dispatchEvent(new Event('appinstalled'))")
+    assert page.is_hidden('#install')
     assert page.locator('.flight').count()==8
     assert 'Remaining 2' in page.locator('#counts').inner_text()
     page.locator('.flight').first.click()
@@ -57,23 +99,35 @@ with sync_playwright() as pw:
     page.click('#sync')
     page.wait_for_function("document.querySelector('#notice').textContent.includes('failed')")
     assert page.locator('.flight').count()==6
+    url=page.url
+    page.close()
     server.shutdown()
     server.server_close()
     if sys.argv[1]=='webkit':
         # WebKit's network emulation aborts navigation before the worker.
         # The origin is already shut down. Disable API access for the new page.
         context.unroute_all()
-        page.add_init_script("""Object.defineProperty(navigator,'onLine',{value:false});
+        context.add_init_script("""Object.defineProperty(navigator,'onLine',{value:false});
             window.fetch=()=>Promise.reject(new TypeError('offline'));""")
     else:
         context.set_offline(True)
-    page.reload(wait_until='domcontentloaded')
+    context.add_init_script("Object.defineProperty(navigator,'standalone',{value:true})")
+    page=context.new_page()
+    page.on('pageerror',lambda err:errors.append(str(err)))
+    page.set_default_timeout(12000)
+    page.clock.set_fixed_time('2026-12-16T15:00:00Z')
+    page.goto(url,wait_until='domcontentloaded')
+    assert page.is_hidden('#install')
     page.wait_for_selector('.flight')
     assert page.locator('.flight').count()==6
     page.set_viewport_size({'width':320,'height':660})
     assert page.evaluate('document.documentElement.scrollWidth<=320')
     page.click('#shift button:last-child')
-    assert page.locator('.flight').count()==0
+    assert page.locator('.flight').count()==6
+    assert '17/12' in page.locator('.flight').first.inner_text()
+    page.locator('.flight').first.click()
+    assert page.locator('.route b').all_text_contents()==['TBS','SHJ']
+    page.click('#close')
     page.click('#shift button:first-child')
     assert page.locator('.flight').count()==6
     assert not errors,errors

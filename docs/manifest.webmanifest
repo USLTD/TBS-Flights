@@ -1,9 +1,37 @@
 {
-  "name":"TBS Flights", "short_name":"TBS Flights", "id":"./",
-  "start_url":"./", "scope":"./", "display":"standalone",
-  "theme_color":"#143854", "background_color":"#143854",
-  "icons":[
-    {"src":"./icon-192.png","sizes":"192x192","type":"image/png"},
-    {"src":"./icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
-  ]
+  "name": "TBS Flights",
+  "short_name": "TBS Flights",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#143854",
+  "background_color": "#143854",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "lang": "en",
+  "dir": "ltr",
+  "description": "Tbilisi Airport flights, shift counts and offline schedules.",
+  "categories": [
+    "travel",
+    "utilities"
+  ],
+  "prefer_related_applications": false
 }

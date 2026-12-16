@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#143854">
+<meta name="description" content="Tbilisi Airport arrivals, departures and shift counts with offline schedules.">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TBS Flights">
@@ -15,6 +17,7 @@
 </head>
 <body>
 <header><div class="bar"><h1><i data-icon="plane"></i>TBS Flights</h1>
+<button id="install" hidden><i data-icon="update"></i>Install</button>
 <button id="sync" aria-label="Refresh flights"><i data-icon="refresh"></i></button>
 <button id="options" aria-label="Options and installation"><i data-icon="settings"></i></button></div></header>
 <main>
@@ -38,8 +41,22 @@
 <label>Airport or city<input id="city" type="text"></label>
 <label>Flight number<input id="flight" type="text"></label>
 <button id="clear" type="button">Clear filters</button>
-<section id="install"><h3>Install TBS Flights</h3><p>On iPhone or iPad, open this page in Safari. Tap Share, then Add to Home Screen. Enable Open as Web App if shown and tap Add.</p></section>
-<p id="storage"></p><button class="primary">Done</button>
+<button id="manage" type="button"><i data-icon="update"></i> Install &amp; offline access</button>
+<button class="primary">Done</button>
+</div></form></dialog>
+<dialog id="setup" aria-labelledby="setupTitle"><form method="dialog">
+<div class="bar"><h2 id="setupTitle">Install TBS Flights</h2><button aria-label="Close installation"><i data-icon="close"></i></button></div>
+<div class="settings">
+<section id="guide">
+<div class="brand"><img src="./apple-touch-icon.png" width="48" height="48" alt=""><strong>TBS Flights</strong></div>
+<ol id="steps"></ol>
+<button class="primary" id="prompt" type="button" hidden>Install app</button>
+<p id="launch">Open the app from your Home Screen while online once to save flights there.</p>
+</section>
+<h3>Offline access</h3>
+<div id="storage" role="status"></div>
+<button class="primary" id="prepare" type="button">Save both shifts offline</button>
+<p id="result" role="status"></p>
 </div></form></dialog>
 <dialog id="info"><form method="dialog" class="settings"><h2>Flight data</h2><p id="infoText"></p><button class="primary">Close</button></form></dialog>
 <script type="module" src="./app.js"></script>

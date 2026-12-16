@@ -83,3 +83,17 @@ body:has(dialog[open]){overflow:hidden}
 .fact b{overflow-wrap:anywhere;text-align:right}
 [hidden]{display:none!important}
 @media(max-width:370px){.flight{gap:5px;padding:7px 4px}.flight .end{font-size:13px}.pill{font-size:11px;padding:4px}.range{font-size:11px}#metrics svg{display:none}}
+.bar #install{width:auto;padding:0 10px;border-radius:8px;background:#ffffff20;font-size:13px;min-height:36px;height:auto}
+#setup .brand img{width:48px;height:48px;border-radius:11px}
+#setup .brand{gap:12px}
+#setup ol{padding-left:22px;margin:12px 0}
+#setup li{padding:4px 0}
+#setup li::marker{font-weight:700;color:var(--blue)}
+#setup h3{font-size:16px}
+#setup #guide{border-bottom:1px solid var(--line);margin-bottom:14px}
+#storage{margin:10px 0 14px}
+#storage div{display:flex;align-items:center;justify-content:space-between;font-size:13px;padding:6px 0;gap:6px}
+#manage{color:var(--blue)}
+#prepare:disabled{opacity:.65}
+#result:empty,#steps:empty{display:none}
+@media(max-width:370px){.bar #install svg{display:none}.bar h1{font-size:16px}.bar{gap:2px}}

@@ -1,3 +1,4 @@
+import {setup,offlineStatus} from './install.js';
 import {paths} from './icons.js';
 import {period,flights,open,included,counts,stamp,clock,date} from './data.js';
 const $=id=>document.getElementById(id);
@@ -16,11 +17,11 @@ function save(k,v){try{localStorage.setItem('tbs.v1.'+k,JSON.stringify(v))}catch
 const prefs={shift:0,direction:0,all:false,auto:true,summary:false,air:'',city:'',flight:'',...read('settings',{})};
 let snapshots=read('schedules',[]),error='',busy=false,controller,shown=[],requested='',lastTry=0;
 const windowNow=()=>period(Date.now(),prefs.shift===1);
-function cached(w){
-  const exact=snapshots.find(s=>s.key===w.key);
+function cached(w,list=snapshots){
+  const exact=list.find(s=>s.key===w.key);
   if(exact)return exact;
   // A previously fetched two-day response can cover the pre-shift morning.
-  return snapshots.find(s=>s.from<=w.start&&s.to>=w.end+7200000);
+  return list.find(s=>s.from<=w.start&&s.to>=w.end+7200000);
 }
 function summary(rows){
   function group(title,which,cls){
@@ -59,6 +60,14 @@ function render(){
     (stale?'Saved '+stamp(s.at)+' · ':'')+(prefs.summary?'Summary only':shown.length?shown.length+' flights':'No matching flights')+
     (error&&!offline?' · Refresh failed':'')+(writable?'':' · Storage unavailable');
 }
+function remember(w,rows){
+  if(!rows.length&&cached(w)?.rows.length)throw Error('Empty schedule');
+  const midnight=t=>Math.floor((t+14400000)/86400000)*86400000-14400000;
+  const entry={key:w.key,at:Date.now(),from:midnight(w.start),to:midnight(w.end)+86400000,rows};
+  snapshots=[entry,...snapshots.filter(s=>s.key!==w.key)].slice(0,4);
+  save('schedules',snapshots);
+  offlineStatus();
+}
 async function refresh(){
   controller?.abort();
   const w=windowNow(),ac=new AbortController();
@@ -68,10 +77,7 @@ async function refresh(){
   try{
     const rows=await flights(w,ac.signal);
     if(controller!==ac)return;
-    if(!rows.length&&cached(w)?.rows.length)throw Error('Empty schedule');
-    const midnight=t=>Math.floor((t+14400000)/86400000)*86400000-14400000;
-    snapshots=[{key:w.key,at:Date.now(),from:midnight(w.start),to:midnight(w.end)+86400000,rows},...snapshots.filter(s=>s.key!==w.key)].slice(0,4);
-    save('schedules',snapshots);
+    remember(w,rows);
   }catch(e){if(controller===ac)error=ac.signal.aborted?'Timed out':e.message}
   finally{clearTimeout(timer);if(controller===ac){busy=false;render()}}
 }
@@ -105,16 +111,32 @@ $('stamp').onclick=()=>{
   $('infoText').textContent=(s?'Last sync '+stamp(s.at)+' · Tbilisi time. ':'No saved data. ')+(error||'')+(navigator.onLine?'':' Offline.');
   $('info').showModal();
 };
-$('options').onclick=()=>{
-  $('storage').textContent=(navigator.serviceWorker?.controller?'Offline app ready':'Offline setup pending')+' · '+snapshots.length+' saved date ranges';
-  $('prefs').showModal();
-};
+$('options').onclick=()=>$('prefs').showModal();
 for(const k of ['auto','summary','air','city','flight']){
   const attr=typeof prefs[k]==='boolean'?'checked':'value';
   $(k)[attr]=prefs[k];$(k).oninput=()=>{prefs[k]=$(k)[attr];change()};
 }
 $('clear').onclick=()=>{for(const k of ['city','flight','air'])prefs[k]=$(k).value='';$('query').value='';change()};
-$('install').hidden=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+setup(()=>{
+  const saved=read('schedules',[]);
+  return [false,true].map(next=>{
+    const w=period(Date.now(),next),s=cached(w,saved);
+    return s?.rows.some(f=>included(f,w))?stamp(s.at):null;
+  });
+},async()=>{
+  const now=Date.now();
+  const results=await Promise.allSettled([false,true].map(async next=>{
+    const w=period(now,next),ac=new AbortController(),timer=setTimeout(()=>ac.abort(),25000);
+    try{
+      const rows=await flights(w,ac.signal);
+      if(!rows.some(f=>included(f,w)))throw Error('No published flights');
+      remember(w,rows);
+    }finally{clearTimeout(timer)}
+  }));
+  if(results[prefs.shift].status==='fulfilled')error='';
+  render();
+  return writable&&results.every(r=>r.status==='fulfilled');
+});
 function tick(){
   if(document.hidden)return;
   if(windowNow().key!==requested||(!busy&&prefs.auto&&Date.now()-lastTry>=120000))refresh();
@@ -124,9 +146,4 @@ addEventListener('online',refresh);
 addEventListener('offline',()=>{controller?.abort();render()});
 document.addEventListener('visibilitychange',tick);
 setInterval(tick,30000);
-if('serviceWorker' in navigator){
-  const existing=!!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(existing)location.reload()});
-  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{$('storage').textContent='Offline setup failed'});
-}
 refresh();

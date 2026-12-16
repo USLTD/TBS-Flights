@@ -1,6 +1,6 @@
 const prefix='tbs-flights-'+self.registration.scope;
-const shell=prefix+'-shell-1',logos=prefix+'-logos';
-const assets=['./','./index.html','./app.js','./data.js','./style.css','./icons.js','./manifest.webmanifest','./apple-touch-icon.png','./icon-192.png','./icon-512.png'];
+const shell=prefix+'-shell-2',logos=prefix+'-logos';
+const assets=['./','./index.html','./app.js','./install.js','./maskable.png','./data.js','./style.css','./icons.js','./manifest.webmanifest','./apple-touch-icon.png','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const cache=await caches.open(shell);
   await cache.addAll(assets.map(path=>new Request(path,{cache:'reload'})));
@@ -33,5 +33,13 @@ self.addEventListener('fetch',e=>{
   e.respondWith((async()=>{
     const cache=await caches.open(shell);
     return await cache.match(req.mode==='navigate'?'./':req,{ignoreSearch:true})||fetch(req);
+  })());
+});
+self.addEventListener('message',e=>{
+  if(e.data!=='check-shell'||!e.ports[0])return;
+  e.waitUntil((async()=>{
+    const c=await caches.open(shell);
+    const files=await Promise.all(assets.map(path=>c.match(path)));
+    e.ports[0].postMessage(files.every(Boolean));
   })());
 });
