@@ -2,9 +2,10 @@ name: Android
 on:
   push:
     branches: [main]
-    paths-ignore: ['docs/**','tests/web.py','.github/workflows/web.yml','README.md']
+    paths-ignore: ['docs/**','tests/web.py','.github/workflows/web.yml','.github/workflows/pages.yml','README.md']
     tags: ['v*']
   pull_request:
+    paths-ignore: ['docs/**','tests/web.py','.github/workflows/web.yml','.github/workflows/pages.yml','README.md']
   workflow_dispatch:
     inputs:
       publish:
