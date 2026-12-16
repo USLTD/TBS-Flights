@@ -37,7 +37,7 @@ final class AirlineLogos {
         views.add(new WeakReference<>(view));
         pending.put(name,views);
         workers.execute(()->{
-            Bitmap result=load(name);
+            Bitmap result=load(name,128);
             ui.post(()->{
                 List<WeakReference<ImageView>> targets=pending.remove(name);
                 if(targets==null)return;
@@ -51,12 +51,27 @@ final class AirlineLogos {
         });
     }
 
-    private Bitmap load(String name){
+    void bindDetail(ImageView view,String name){
+        if(name.isEmpty())return;
+        view.setTag(name);
+        WeakReference<ImageView> ref=new WeakReference<>(view);
+        workers.execute(()->{
+            Bitmap full=load(name,2048);
+            ui.post(()->{
+                ImageView target=ref.get();
+                if(full==null||target==null||!name.equals(target.getTag()))return;
+                target.setImageBitmap(full);
+                target.setEnabled(true);
+            });
+        });
+    }
+
+    private Bitmap load(String name,int maxSide){
         File file=new File(directory,name);
         Bitmap cached=null;
         try{
             if(file.isFile()&&file.length()<=LIMIT){
-                try(InputStream in=new FileInputStream(file)){cached=decode(read(in));}
+                try(InputStream in=new FileInputStream(file)){cached=decode(read(in),maxSide);}
                 if(cached!=null&&System.currentTimeMillis()-file.lastModified()<WEEK)return cached;
             }
         }catch(IOException ignored){}
@@ -69,7 +84,7 @@ final class AirlineLogos {
             if(connection.getResponseCode()!=200||connection.getContentLength()>LIMIT)return cached;
             byte[] data;
             try(InputStream in=connection.getInputStream()){data=read(in);}
-            Bitmap image=decode(data);
+            Bitmap image=decode(data,maxSide);
             if(image==null)return cached;
             try{
                 directory.mkdirs();
@@ -93,7 +108,7 @@ final class AirlineLogos {
         }
         return out.toByteArray();
     }
-    private static Bitmap decode(byte[] data){
+    private static Bitmap decode(byte[] data,int maxSide){
         BitmapFactory.Options options=new BitmapFactory.Options();
         options.inJustDecodeBounds=true;
         BitmapFactory.decodeByteArray(data,0,data.length,options);
@@ -101,7 +116,7 @@ final class AirlineLogos {
         if(!"image/png".equals(options.outMimeType)||size<=0||size>4096)return null;
         options.inJustDecodeBounds=false;
         options.inSampleSize=1;
-        while(size>128*options.inSampleSize)options.inSampleSize*=2;
+        while(size>maxSide*options.inSampleSize)options.inSampleSize*=2;
         return BitmapFactory.decodeByteArray(data,0,data.length,options);
     }
     private synchronized void trim(){

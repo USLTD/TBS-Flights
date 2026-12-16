@@ -140,9 +140,38 @@ public final class MainActivity extends Activity {
         if(!f.gate.isEmpty())body.append("\nGate: ").append(f.gate);
         if(!f.checkin.isEmpty())body.append("\nCheck-in: ").append(f.checkin);
         if(!f.carousel.isEmpty())body.append("\nCarousel: ").append(f.carousel);
-        new AlertDialog.Builder(this).setTitle(f.number+" · "+f.route)
-            .setIcon(icon(f.arrival?"arrive":"depart",f.arrival?arrivalColor:departureColor,24))
-            .setMessage(body.toString()).setPositiveButton("OK",null).show();
+        LinearLayout panel=col();
+        panel.setPadding(dp(18),dp(14),dp(18),0);
+        LinearLayout head=row();
+        ImageView flag=new ImageView(this);
+        flag.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        flag.setContentDescription("Expand "+f.airline+" logo");
+        flag.setImageDrawable(icon(f.arrival?"arrive":"depart",f.arrival?arrivalColor:departureColor,24));
+        flag.setOnClickListener(v->{
+            ImageView full=new ImageView(this);
+            full.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            full.setImageDrawable(flag.getDrawable().getConstantState().newDrawable(getResources()));
+            full.setContentDescription(f.airline);
+            full.setAdjustViewBounds(true);
+            full.setMaxHeight((int)(getResources().getDisplayMetrics().heightPixels*0.65));
+            AlertDialog expanded=new AlertDialog.Builder(this).setTitle(f.airline).setView(full)
+                .setPositiveButton("Close",null).show();
+            full.setOnClickListener(t->expanded.dismiss());
+        });
+        flag.setEnabled(false);
+        logos.bindDetail(flag,f.logo);
+        head.addView(flag,new LinearLayout.LayoutParams(dp(88),dp(88)));
+        TextView title=text(f.number+" · "+f.route,20,fg,true);
+        title.setPadding(dp(12),0,0,0);
+        weighted(head,title);
+        add(panel,head);
+        TextView message=text(body.toString(),16,fg,false);
+        message.setPadding(0,dp(8),0,0);
+        add(panel,message);
+        ScrollView scroll=new ScrollView(this);
+        scroll.addView(panel);
+        AlertDialog dialog=new AlertDialog.Builder(this).setView(scroll).setPositiveButton("OK",null).show();
+        dialog.setOnDismissListener(ignored->flag.setTag(null));
     }
     private static final class Snapshot{
         final String key;final long fetched;final ArrayList<Flight> flights=new ArrayList<>();final int arr,dep,duplicates,badTimes;
