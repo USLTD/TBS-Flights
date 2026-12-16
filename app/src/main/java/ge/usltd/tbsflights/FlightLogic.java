@@ -43,9 +43,22 @@ public final class FlightLogic {
         }
     }
     public static Window window(long now,boolean next){
-        Calendar c=Calendar.getInstance(TZ,Locale.US);c.setTimeInMillis(now);c.set(Calendar.HOUR_OF_DAY,SHIFT_START_HOUR);c.set(Calendar.MINUTE,SHIFT_START_MINUTE);c.set(Calendar.SECOND,0);c.set(Calendar.MILLISECOND,0);long shiftStart=c.getTimeInMillis();
-        if(next&&now>=shiftStart)c.add(Calendar.DATE,1);long start=next?c.getTimeInMillis():now<shiftStart?now:shiftStart;
-        if(next||now>=shiftStart)c.add(Calendar.DATE,1);c.set(Calendar.HOUR_OF_DAY,SHIFT_END_HOUR);c.set(Calendar.MINUTE,0);return new Window(start,c.getTimeInMillis());
+        return window(now,next,SHIFT_START_HOUR*60+SHIFT_START_MINUTE,SHIFT_END_HOUR*60);
+    }
+    public static Window window(long now,boolean next,int startMin,int endMin){
+        if(startMin<0||endMin<0||startMin>=1440||endMin>=1440)throw new IllegalArgumentException();
+        Calendar c=Calendar.getInstance(TZ,Locale.US);
+        c.setTimeInMillis(now);
+        c.set(Calendar.HOUR_OF_DAY,0);
+        c.set(Calendar.MINUTE,0);
+        c.set(Calendar.SECOND,0);
+        c.set(Calendar.MILLISECOND,0);
+        long today=c.getTimeInMillis(),day=1440*MINUTE;
+        long start=today+startMin*MINUTE,end=today+endMin*MINUTE;
+        // Before handover show the remaining morning. In a gap show the upcoming shift.
+        if(now<start && now<end && !next)return new Window(now,end);
+        long shift=next && (now>=start || now>=end)?day:0;
+        return new Window(start+shift,end+day+shift);
     }
     public enum State {
         REMAINING, COUNTER_OPEN, BOARDING, LAST_CALL, GATE_CLOSED, COMPLETED, CANCELLED, DIVERTED;

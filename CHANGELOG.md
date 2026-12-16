@@ -1,3 +1,10 @@
+## 2.14.0
+
+- Set the start and next-day end of the counting window in Tbilisi time.
+- Choose English or Georgian. Compact screens wrap long flight details.
+- Read separate counter, boarding and last call counts for each direction.
+- Get an in-app notice when a newer version is available.
+
 ## In-app updates
 
 - Tap the **download icon** in the toolbar to check for updates.

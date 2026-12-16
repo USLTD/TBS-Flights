@@ -105,4 +105,15 @@ jobs:
             tag="$tag-dev.$GITHUB_RUN_NUMBER"
             flags+=(--prerelease --latest=false)
           fi
-          gh release create "$tag" "$apk" "$apk.sha256" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "TBS Flights $tag" --notes-file build-notes.md "${flags[@]}"
+          python3 - "$tag" "$apk" <<'PYTHON'
+          import hashlib, json, os, pathlib, sys
+          tag, apk = sys.argv[1], pathlib.Path(sys.argv[2])
+          repo = os.environ['GITHUB_REPOSITORY']
+          metadata = dict(tag=tag, version=tag[1:], prerelease='-dev.' in tag,
+                          name=apk.name, size=apk.stat().st_size,
+                          sha256=hashlib.sha256(apk.read_bytes()).hexdigest(),
+                          url=f'https://github.com/{repo}/releases/download/{tag}/{apk.name}',
+                          commit=os.environ['GITHUB_SHA'])
+          pathlib.Path('latest.json').write_text(json.dumps(metadata, indent=2) + '\n')
+          PYTHON
+          gh release create "$tag" "$apk" "$apk.sha256" latest.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "TBS Flights $tag" --notes-file build-notes.md "${flags[@]}"

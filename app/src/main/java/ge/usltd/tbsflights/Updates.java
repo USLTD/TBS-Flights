@@ -1,6 +1,7 @@
 package ge.usltd.tbsflights;
 
 import android.app.*;
+import static ge.usltd.tbsflights.Ui.tr;
 import android.content.*;
 import android.content.pm.*;
 import android.graphics.*;
@@ -30,7 +31,7 @@ final class Updates {
     private final String installed;
     private boolean preview,busy,dead,ready;
     private JSONObject selected;
-    private AlertDialog dialog;
+    private AlertDialog dialog,notice;
     private TextView status,notes;
     private CheckBox channel;
     private ProgressBar progress;
@@ -53,10 +54,10 @@ final class Updates {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(20),dp(8),dp(20),0);
         TextView current=new TextView(a);
-        current.setText("Installed  v"+installed);
+        current.setText(tr("Installed")+"  v"+installed);
         box.addView(current);
         channel=new CheckBox(a);
-        channel.setText("Include prereleases");
+        channel.setText(tr("Include prereleases"));
         channel.setChecked(preview);
         box.addView(channel);
         status=new TextView(a);
@@ -73,8 +74,8 @@ final class Updates {
         box.addView(notes);
         ScrollView scroll=new ScrollView(a);
         scroll.addView(box);
-        dialog=new AlertDialog.Builder(a).setTitle("App updates").setView(scroll)
-            .setNeutralButton("Check",null).setNegativeButton("Close",null).setPositiveButton("Download",null).show();
+        dialog=new AlertDialog.Builder(a).setTitle(tr("App updates")).setView(scroll)
+            .setNeutralButton(tr("Check"),null).setNegativeButton(tr("Close"),null).setPositiveButton(tr("Download"),null).show();
         refresh=dialog.getButton(-3);action=dialog.getButton(-1);
         refresh.setOnClickListener(v->check(true));
         action.setOnClickListener(v->prepare());
@@ -88,13 +89,13 @@ final class Updates {
         if(dead)return;
         boolean newer=selected!=null&&UpdateFiles.compare(selected.optString("version"),installed)>0;
         icon.setColorFilter(newer?0xffffce65:Color.WHITE);
-        icon.setContentDescription(newer?"Update available":"App updates");
+        icon.setContentDescription(newer?tr("Update available"):tr("App updates"));
         if(dialog==null||!dialog.isShowing())return;
         status.setText(message);
         channel.setEnabled(!busy);refresh.setEnabled(!busy);
         action.setVisibility(newer?View.VISIBLE:View.GONE);
         action.setEnabled(!busy);
-        action.setText(ready?"Install":"Download");
+        action.setText(ready?tr("Install"):tr("Download"));
         progress.setVisibility(busy?View.VISIBLE:View.GONE);
         if(busy)progress.setIndeterminate(true);
         notes.setText(selected==null?"":markdown(selected.optString("notes")));
@@ -165,9 +166,22 @@ final class Updates {
         return best.put("hash",hash);
     }
     private File file(JSONObject r){return new File(dir,r.optString("hash")+".apk");}
+    private void notifyUpdate(JSONObject release){
+        if(release==null||a.isFinishing()||a.isDestroyed()||dialog!=null&&dialog.isShowing())return;
+        String version=release.optString("version");
+        if(UpdateFiles.compare(version,installed)<=0||version.equals(prefs.getString("notified","")))return;
+        notice=new AlertDialog.Builder(a).setTitle(tr("Update available"))
+            .setMessage("TBS Flights  v"+version)
+            .setPositiveButton(tr("View update"),(d,w)->open())
+            .setNegativeButton(tr("Later"),null).show();
+        prefs.edit().putString("notified",version).apply();
+    }
+    void resume(){
+        if(!busy && (dialog==null||!dialog.isShowing()) && System.currentTimeMillis()-prefs.getLong((preview?"dev":"stable")+"Time",0)>86400000L)check(false);
+    }
     private void check(boolean force){
         if(busy)return;
-        busy=true;ready=false;selected=null;message="Checking for updates…";render();
+        busy=true;ready=false;selected=null;message=tr("Checking for updates…");render();
         boolean dev=preview;
         String key=dev?"dev":"stable";
         IO.execute(()->{
@@ -199,10 +213,11 @@ final class Updates {
                 if(dead)return;
                 busy=false;selected=result;ready=verified;
                 message=result==null?"":UpdateFiles.compare(result.optString("version"),installed)>0?
-                    "v"+result.optString("version")+(ready?" · SHA-256 verified":" available"):
-                    "Up to date · Latest v"+result.optString("version");
-                if(!failure.isEmpty())message+="\nCheck failed · "+failure+(result==null?"":"\nUsing saved release info");
+                    "v"+result.optString("version")+(ready?" · "+tr("SHA-256 verified"):" "+tr("available")):
+                    tr("Up to date · Latest v")+result.optString("version");
+                if(!failure.isEmpty())message+="\n"+tr("Check failed")+" · "+failure+(result==null?"":"\n"+tr("Using saved release info"));
                 render();
+                if(!force)notifyUpdate(result);
             });
         });
     }
@@ -225,7 +240,7 @@ final class Updates {
         if(busy||selected==null)return;
         JSONObject r=selected;
         boolean installing=ready;
-        busy=true;message=ready?"Verifying saved APK…":"Downloading v"+r.optString("version")+"…";render();
+        busy=true;message=ready?tr("Verifying saved APK…"):tr("Downloading v")+r.optString("version")+"…";render();
         IO.execute(()->{
             File f=file(r);
             try{
@@ -234,27 +249,27 @@ final class Updates {
                 try{verify(f,r);}catch(Exception ex){f.delete();throw ex;}
                 a.runOnUiThread(()->{
                     if(dead)return;
-                    busy=false;ready=true;message="v"+r.optString("version")+" · Verified and saved";render();
+                    busy=false;ready=true;message="v"+r.optString("version")+" · "+tr("Verified and saved");render();
                     if(installing&&dialog.isShowing()&&!a.isFinishing()&&dialog.getWindow().getDecorView().hasWindowFocus())install(r);
                 });
             }catch(Exception e){
-                a.runOnUiThread(()->{busy=false;ready=false;message="Update failed · "+reason(e);render();});
+                a.runOnUiThread(()->{busy=false;ready=false;message=tr("Update failed")+" · "+reason(e);render();});
             }
         });
     }
     private void install(JSONObject r){
         try{
             if(Build.VERSION.SDK_INT>=26&&!a.getPackageManager().canRequestPackageInstalls()){
-                message="Allow installs from TBS Flights, then return and tap Install. APK saved.";render();
+                message=tr("Allow installs from TBS Flights, then return and tap Install. APK saved.");render();
                 a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+a.getPackageName())));
                 return;
             }
             Uri uri=UpdateProvider.uri(a,r.optString("hash"));
             a.startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(uri,UpdateProvider.MIME)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
-        }catch(RuntimeException ex){message="Installer unavailable · APK saved. Retry Install.";render();}
+        }catch(RuntimeException ex){message=tr("Installer unavailable · APK saved. Retry Install.");render();}
     }
-    void close(){dead=true;if(dialog!=null)dialog.dismiss();}
+    void close(){dead=true;if(notice!=null)notice.dismiss();if(dialog!=null)dialog.dismiss();}
 
     // Render release notes as native text. Never execute remote markup.
     static CharSequence markdown(String raw){
