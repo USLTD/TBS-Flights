@@ -29,13 +29,9 @@ for p in root.iterdir():
         assert './'+p.name in shell,p.name
 print('Manifest, touch icon, install icons and offline assets verified.')
 
-def respond(route):
-    headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'POST'}
-    if route.request.method=='OPTIONS':
-        return route.fulfill(status=204,headers=headers)
-    date='17.12.2026' if '<minStad>17.12.2026' in route.request.post_data else '16.12.2026'
-    arr='>ARR<' in route.request.post_data
+def fixture(arr,date):
     rows=[]
+
     for i,status in enumerate(['ON TIME','GATE CLOSED','BOARDING','COUNTER OPEN','FINAL CALL','CANCELLED']):
         rows.append(dict(afskey=str(i),flightLeg='ARRIVAL' if arr else 'DEPARTURE',
             airlineIata='G9',flightNumber=str(298+i),airlineName='Air Arabia',
@@ -43,7 +39,13 @@ def respond(route):
             path=dict(origin=dict(originIata='SHJ',originEn='SHARJAH'),destination=dict(destinationIata='SHJ',destinationEn='SHARJAH')),
             remark={'remarkEn':status}))
     payload='<Envelope><return>'+json.dumps(dict(flights=rows))+'</return></Envelope>'
-    route.fulfill(json=dict(result=True,data=payload),headers=headers)
+    return dict(result=True,data=payload)
+
+def respond(route):
+    headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'POST'}
+    if route.request.method=='OPTIONS':
+        return route.fulfill(status=204,headers=headers)
+    route.fulfill(json=fixture('>ARR<' in route.request.post_data,'16.12.2026'),headers=headers)
 
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Handler)
 threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -65,6 +67,18 @@ with sync_playwright() as pw:
     page.click('#install')
     page.wait_for_function("document.querySelector('#storage').innerText.includes('Ready')")
     assert 'Add to Home Screen' in page.locator('#steps').inner_text()
+    # Once WebKit is controlled by a worker, requests can bypass Playwright routes.
+    # Supply the two date ranges inside the page for the explicit offline download.
+    page.evaluate("""responses => {
+        const original=window.fetch;
+        window.fetch=(url,opts)=>{
+            if(!String(url).endsWith('/flights'))return original(url,opts);
+            const xml=JSON.parse(opts.body).soapData;
+            const day=xml.includes('<minStad>17.12.2026')?1:0;
+            const leg=xml.includes('>ARR<')?0:1;
+            return Promise.resolve(new Response(JSON.stringify(responses[day][leg])));
+        };
+    }""",[[fixture(arr,date) for arr in (True,False)] for date in ('16.12.2026','17.12.2026')])
     page.click('#prepare')
     page.wait_for_function("document.querySelector('#result').textContent.includes('Both schedules saved')")
     page.evaluate("""() => {
