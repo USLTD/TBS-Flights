@@ -25,6 +25,18 @@ public final class FlightLogicTest {
         dep.add(FlightLogic.State.GATE_CLOSED);
         eq(arr.counterOpen,0);eq(arr.lastCall,0);eq(arr.boarding,1);
         eq(dep.counterOpen,1);eq(dep.lastCall,1);eq(dep.boarding,0);eq(dep.total(),0);
+        long base=t("16.12.2026 10:00"),m=60000;
+        FlightLogic.Window custom=FlightLogic.window(base,false,590,1350,180);
+        eq(custom.to,"2026-12-18");
+        eq(custom.includesFlight(false,custom.end+180*m,null),false);
+        eq(custom.includesFlight(false,custom.end+179*m,null),true);
+        FlightLogic.Outlook outlook=new FlightLogic.Outlook();
+        outlook.add(custom,base,false,base+210*m,null,FlightLogic.State.REMAINING);
+        outlook.add(custom,base,false,base+240*m,null,FlightLogic.State.REMAINING);
+        outlook.add(custom,base,false,base+250*m,null,FlightLogic.State.GATE_CLOSED);
+        outlook.add(custom,base,true,base+40*m,null,FlightLogic.State.REMAINING);
+        eq(java.util.Arrays.toString(outlook.openings),"[1, 2, 2]");
+        eq(outlook.peak()[0],3L);eq(outlook.peak()[1],base+60*m);eq(outlook.peak()[2],base+70*m);
         long scheduled=t("07.12.2026 14:00"),now=t("07.12.2026 15:00");Long est=t("07.12.2026 14:30");
         String[] statuses={"ON TIME","COUNTER OPEN","GO TO GATE","BOARDING","LAST CALL","GATE CLOSED","LANDED","DEPARTED","DELAYED","CANCELLED","CANCELED","DIVERTED","Something new",""};
         int[] colors={0xffffa500,0xff6f58e7,0xff0089fe,0xffff0000,0xffff0000,0xff6d7598,0xffff0000,0xff7fa030,0xffc98420,0xff6d7598,0xff6d7598,0xff6d7598,0xff6d7598,0xff6d7598};

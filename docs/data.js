@@ -86,7 +86,7 @@ export function outlook(rows,w,now){
   const openings=[0,0,0],edges=new Map();
   const edge=(at,d)=>edges.set(at,(edges.get(at)||0)+d);
   for(const f of rows){
-    if(!included(f,w)||!open(f))continue;
+    if(f.actual||!included(f,w)||!open(f))continue;
     const eta=f.est||f.t,first=f.arr?eta:f.t-w.lead;
     const last=f.arr?eta+1800000:Math.max(eta,f.t);
     if(!f.arr&&['time','delay','other'].includes(f.state)&&first>now&&first>=w.start){

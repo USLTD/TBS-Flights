@@ -1,3 +1,11 @@
+## 2.15.0
+
+- Tap a status count, swipe between directions or pull down to refresh.
+- Pin flights for alerts, spot changes and track countdowns by scheduled hour.
+- Check upcoming counter openings, peak overlap and separate ARR and DEP coverage in Outlook.
+- Adjust the check-in lead, layout density and AMOLED theme in Options.
+- Add a current-shift widget from the Android launcher.
+
 ## 2.14.0
 
 - Set the start and next-day end of the counting window in Tbilisi time.

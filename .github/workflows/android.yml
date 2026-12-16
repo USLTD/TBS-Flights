@@ -50,6 +50,9 @@ jobs:
             sed -i "s/versionName=\"$version\"/versionName=\"$version-dev.$GITHUB_RUN_NUMBER\"/" app/src/main/AndroidManifest.xml
           fi
           bash build.sh --release
+          for component in ShiftWidget WatchJob; do
+            grep -Fq "ge.usltd.tbsflights.$component -> ge.usltd.tbsflights.$component:" build/mapping.txt
+          done
           cp CHANGELOG.md build/build-notes.md
           zipalign -c 4 build/aligned.apk
           unzip -tq build/aligned.apk

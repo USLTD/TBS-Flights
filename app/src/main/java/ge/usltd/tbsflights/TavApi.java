@@ -15,7 +15,7 @@ final class TavApi {
     static String text(JSONObject obj,String key){return obj==null||obj.isNull(key)?"":obj.optString(key,"");}
     static String soap(String leg,FlightLogic.Window w){
         if(!"ARR".equals(leg)&&!"DEP".equals(leg))throw new IllegalArgumentException("Invalid direction");
-        return "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:ser=\"http://services.ws.fi.tav.aero\"><soapenv:Header/><soapenv:Body><ser:getList><code>TBS</code><flightType></flightType><flightLeg>"+leg+"</flightLeg><minStad>"+FlightLogic.fmt(w.start,"dd.MM.yyyy")+" 00:00</minStad><maxStad>"+FlightLogic.fmt(w.end+FlightLogic.CHECK_IN_LEAD-1,"dd.MM.yyyy")+" 23:59</maxStad><airlineIataCode></airlineIataCode><flightNumber></flightNumber></ser:getList></soapenv:Body></soapenv:Envelope>";
+        return "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:ser=\"http://services.ws.fi.tav.aero\"><soapenv:Header/><soapenv:Body><ser:getList><code>TBS</code><flightType></flightType><flightLeg>"+leg+"</flightLeg><minStad>"+FlightLogic.fmt(w.start,"dd.MM.yyyy")+" 00:00</minStad><maxStad>"+FlightLogic.fmt(w.end+w.lead-1,"dd.MM.yyyy")+" 23:59</maxStad><airlineIataCode></airlineIataCode><flightNumber></flightNumber></ser:getList></soapenv:Body></soapenv:Envelope>";
     }
     static JSONObject fetch(String leg,FlightLogic.Window w)throws Exception{
         HttpURLConnection conn=(HttpURLConnection)new URL(ENDPOINT).openConnection();

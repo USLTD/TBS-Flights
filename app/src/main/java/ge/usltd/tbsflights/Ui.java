@@ -5,6 +5,36 @@ final class Ui {
     static String tr(String s){
         if(!ka)return s;
         switch(s){
+            case "Time": return "დრო";
+            case "Status": return "სტატუსი";
+            case "Check-in lead (min)": return "რეგისტრაციამდე დრო (წთ)";
+            case "Layout": return "განლაგება";
+            case "Compact": return "მჭიდრო";
+            case "Normal": return "ჩვეულებრივი";
+            case "Comfortable": return "ფართო";
+            case "AMOLED black": return "AMOLED შავი";
+            case "Group by hour": return "საათების მიხედვით";
+            case "Expected openings": return "მოსალოდნელი გახსნა";
+            case "Peak overlap": return "პიკური დატვირთვა";
+            case "Published schedule": return "გამოქვეყნებული განრიგი";
+            case "Outlook": return "პროგნოზი";
+            case "Passenger window": return "მგზავრების დროის მონაკვეთი";
+            case "Counted as": return "დათვლა";
+            case "Excluded": return "არ ითვლება";
+            case "Separate": return "ცალკე";
+            case "Pin flight": return "რეისის მიმაგრება";
+            case "Unpin flight": return "მიმაგრების მოხსნა";
+            case "Pinned": return "მიმაგრებული";
+            case "Flight alerts": return "რეისების შეტყობინებები";
+            case "Show all groups": return "ყველა ჯგუფის ჩვენება";
+            case "Arrival window": return "ჩამოფრენის მონაკვეთი";
+            case "Scheduled arrival": return "გეგმური ჩამოფრენა";
+            case "Open app to refresh": return "გასაახლებლად გახსენით აპი";
+            case "Release to refresh": return "გასაახლებლად აუშვით";
+            case "Updated": return "განახლდა";
+            case "Alerts in app only": return "შეტყობინებები მხოლოდ აპში";
+            case "Counted separately": return "ცალკე ითვლება";
+
             case "Current shift": return "მიმდინარე ცვლა";
             case "Next shift": return "შემდეგი ცვლა";
             case "Shift": return "ცვლა";

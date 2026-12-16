@@ -29,15 +29,16 @@ public final class FlightLogic {
     }
     public static final class Window {
         public final long start,end; public final String from,to;
-        Window(long s,long e){start=s;end=e;from=fmt(s,"yyyy-MM-dd");to=fmt(e+CHECK_IN_LEAD-1,"yyyy-MM-dd");}
+        public final long lead;
+        Window(long s,long e,long lead){this.lead=lead;start=s;end=e;from=fmt(s,"yyyy-MM-dd");to=fmt(e+lead-1,"yyyy-MM-dd");}
         public String key(){return from+"_"+to;}
         public boolean contains(long t){return t>=start&&t<end;}
         /** ARR uses scheduled arrival. DEP is included if its passenger window
-         * [scheduled - 2h, max(scheduled, estimated departure)) overlaps this shift.
+         * [scheduled - lead, max(scheduled, estimated departure)) overlaps this shift.
          * Delay may prolong handling, but does not postpone assumed check-in opening. */
         public boolean includesFlight(boolean arrival,long scheduled,Long estimated){
             if(arrival)return contains(scheduled);
-            long passengerStart=scheduled-CHECK_IN_LEAD;
+            long passengerStart=scheduled-lead;
             long passengerEnd=estimated==null?scheduled:Math.max(scheduled,estimated);
             return passengerStart<end&&passengerEnd>start;
         }
@@ -46,6 +47,10 @@ public final class FlightLogic {
         return window(now,next,SHIFT_START_HOUR*60+SHIFT_START_MINUTE,SHIFT_END_HOUR*60);
     }
     public static Window window(long now,boolean next,int startMin,int endMin){
+        return window(now,next,startMin,endMin,120);
+    }
+    public static Window window(long now,boolean next,int startMin,int endMin,int minutes){
+        if(minutes<15||minutes>360)throw new IllegalArgumentException();
         if(startMin<0||endMin<0||startMin>=1440||endMin>=1440)throw new IllegalArgumentException();
         Calendar c=Calendar.getInstance(TZ,Locale.US);
         c.setTimeInMillis(now);
@@ -56,9 +61,45 @@ public final class FlightLogic {
         long today=c.getTimeInMillis(),day=1440*MINUTE;
         long start=today+startMin*MINUTE,end=today+endMin*MINUTE;
         // Before handover show the remaining morning. In a gap show the upcoming shift.
-        if(now<start && now<end && !next)return new Window(now,end);
+        if(now<start && now<end && !next)return new Window(now,end,minutes*MINUTE);
         long shift=next && (now>=start || now>=end)?day:0;
-        return new Window(start+shift,end+day+shift);
+        return new Window(start+shift,end+day+shift,minutes*MINUTE);
+    }
+    // Sweep half-open windows. Simultaneous starts and ends are combined.
+    public static final class Outlook {
+        public final int[] openings=new int[3];
+        private final TreeMap<Long,Integer> edges=new TreeMap<>();
+        private void edge(long at,int delta){
+            Integer n=edges.get(at);
+            edges.put(at,(n==null?0:n)+delta);
+        }
+        public void add(Window w,long now,boolean arrival,long scheduled,Long estimated,State state){
+            add(w,now,arrival,scheduled,estimated,state,false);
+        }
+        public void add(Window w,long now,boolean arrival,long scheduled,Long estimated,State state,boolean atGate){
+            if(!state.isOpen()||!w.includesFlight(arrival,scheduled,estimated))return;
+            long eta=estimated==null?scheduled:estimated;
+            long start=arrival?eta:scheduled-w.lead;
+            long end=arrival?eta+30*MINUTE:Math.max(scheduled,eta);
+            if(!arrival&&!atGate&&state==State.REMAINING&&start>now&&start>=w.start){
+                for(int i=0;i<3;i++)if(start-now<=(i+1)*30*MINUTE)openings[i]++;
+            }
+            start=Math.max(start,Math.max(now,w.start));
+            end=Math.min(end,w.end);
+            if(start<end){edge(start,1);edge(end,-1);}
+        }
+        public long[] peak(){
+            long start=0,end=0,prev=0;
+            int active=0,max=0;
+            for(Map.Entry<Long,Integer> point:edges.entrySet()){
+                long t=point.getKey();
+                if(active>max){max=active;start=prev;end=t;}
+                else if(active==max&&active>0&&prev==end)end=t;
+                active+=point.getValue();
+                prev=t;
+            }
+            return new long[]{max,start,end};
+        }
     }
     public enum State {
         REMAINING, COUNTER_OPEN, BOARDING, LAST_CALL, GATE_CLOSED, COMPLETED, CANCELLED, DIVERTED;
