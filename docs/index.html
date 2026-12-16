@@ -21,6 +21,10 @@
 <button id="sync" aria-label="Refresh flights"><i data-icon="refresh"></i></button>
 <button id="options" aria-label="Options and installation"><i data-icon="settings"></i></button></div></header>
 <main>
+<aside id="upgrade" hidden role="status"><strong>Update available</strong><button id="reload">Reload</button></aside>
+<aside id="android" hidden><strong>Recommended for Android</strong>
+<a id="apk" href="https://github.com/USLTD/TBS-Flights/releases">Releases</a>
+<button id="dismiss" aria-label="Close"><i data-icon="close"></i></button></aside>
 <section class="panel">
 <nav id="shift" aria-label="Shift"><button>Current shift</button><button>Next shift</button></nav>
 <div class="range"><i data-icon="calendar"></i><span id="period"></span><button id="stamp" aria-live="polite">Loading…</button></div>
@@ -35,6 +39,10 @@
 <dialog id="prefs"><form method="dialog">
 <div class="bar"><h2>Options</h2><button aria-label="Close"><i data-icon="close"></i></button></div>
 <div class="settings">
+<label>Language<select id="language"><option value="en">English</option><option value="ka">ქართული</option></select></label>
+<h3>Tbilisi time</h3>
+<label>Start<input type="time" required id="startMin"></label>
+<label>End tomorrow<input type="time" required id="endMin"></label>
 <label>Refresh every 2 minutes<input id="auto" type="checkbox"></label>
 <label>Summary only<input type="checkbox" id="summary"></label>
 <label>Airline name or code<input id="air" type="text"></label>

@@ -97,3 +97,33 @@ body:has(dialog[open]){overflow:hidden}
 #prepare:disabled{opacity:.65}
 #result:empty,#steps:empty{display:none}
 @media(max-width:370px){.bar #install svg{display:none}.bar h1{font-size:16px}.bar{gap:2px}}
+
+aside{display:flex;align-items:center;flex-wrap:wrap;gap:6px;background:var(--paper);border-radius:10px;padding:5px 10px;margin-top:7px;font-size:13px}
+aside strong{flex:1 1 110px}
+aside a,aside button{color:var(--blue);font-weight:650;min-height:36px;display:flex;align-items:center}
+#dismiss{width:36px}
+.settings select,.settings input[type=time]{background:var(--bg);color:var(--ink);font:inherit;min-height:38px;border:none;padding:5px;border-radius:6px}
+.settings h3{margin-top:12px}
+body{overflow-wrap:anywhere}
+.bar>*,.brand>*,.route>*,.line>*,.times>*,.settings label>*,.pill,#counts>*,.meta{min-width:0}
+.bar button,.brand button{flex-shrink:0}
+#counts small{text-align:center;color:var(--muted);font-size:clamp(10px,2.9vw,13px);font-weight:650}
+#counts{grid-template-columns:1.95fr repeat(3,minmax(0,1fr))}
+.flight{grid-template-columns:44px minmax(0,1fr) minmax(0,36%)}
+.flight .end{white-space:normal;text-align:right}
+.flight .main,.flight .end{grid-template-columns:minmax(0,1fr)}
+.flight .pill{max-width:100%}
+.line,.tools{flex-wrap:wrap}
+.tools button,.tools label{height:auto;min-height:40px}
+.tools label{flex:1 1 190px}
+.tools button{flex:auto}
+:lang(ka) #metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+:lang(ka) .settings label{flex-wrap:wrap}
+:lang(ka) .settings input[type=text]{width:100%}
+@media(max-width:380px){
+  #metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .settings,.hero{padding:12px}
+  .flight b{font-size:14px}
+  .bar #install{padding:0 6px}
+  .route b{font-size:24px}
+}

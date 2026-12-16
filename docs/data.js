@@ -12,11 +12,13 @@ export function parse(s){
   const [,d,mo,y,h,min,sec]=m,t=Date.UTC(+y,mo-1,+d,+h,+min,+(sec||0))-offset;
   return date(t,true)+' '+clock(t)===m[0].slice(0,16)?t:null;
 }
-export function period(now,next){
-  const today=Math.floor((now+offset)/day)*day-offset,change=today+590*60000;
-  const start=next?change+(now>=change?day:0):Math.min(now,change);
-  const end=today+11*hour+(now>=change?day:0)+(next?day:0);
-  const from=date(start,true),to=date(end-1,true);
+export function period(now,next,startMin=590,endMin=660){
+  const today=Math.floor((now+offset)/day)*day-offset;
+  const change=today+startMin*60000,finish=today+endMin*60000;
+  const morning=now<change&&now<finish,shift=next&&!morning?day:0;
+  const start=morning&&!next?now:change+shift;
+  const end=morning&&!next?finish:finish+day+shift;
+  const from=date(start,true),to=date(end+2*hour-1,true);
   return {start,end,from,to,key:from+'_'+to};
 }
 export function included(f,w){
@@ -57,12 +59,12 @@ export function unpack(body,leg,w){
   if(!data?.flights||typeof data.flights!=='object')throw Error('No flight data');
   return [].concat(data.flights).map(r=>{
     const t=parse(r.stad),code=r.airlineIata||'',n=String(r.flightNumber||'');
-    if(r.flightLeg!==(arr?'ARRIVAL':'DEPARTURE')||!t||![w.from,w.to].includes(date(t,true)))throw Error('Invalid flight data');
+    if(r.flightLeg!==(arr?'ARRIVAL':'DEPARTURE')||!t||t<parse(w.from+" 00:00")||t>=parse(w.to+" 00:00")+day)throw Error('Invalid flight data');
     const p=r.path?.[side],route=p?.[side+'Iata']||'',city=p?.[side+'En']||'';
     const num=n.startsWith(code)?n:code+n,remark=(r.remark?.remarkEn||'').trim();
     const file=(r.airlineImage||'').replace(/^https?:\/\/mobileapp\.tavitlab\.com\/airlines(-new)?\//i,'');
     const logo=/^[a-z0-9_-]{1,48}\.(gif|png)$/i.test(file)?file.slice(0,-4):/^[a-z0-9]{2}$/i.test(code)?code:'';
-    return {arr,t,est:parse(r.etad),actual:parse(r.atad),num,city,route,logo,code,remark,state:state(remark,arr),
+    return {arr,t,est:parse(r.etad),actual:parse(r.atad),num,city,cityKa:p?.[side+"Ka"]||"",route,logo,code,remark,state:state(remark,arr),
       airline:r.airlineName||'',gate:r.gate||'',checkin:r.checkin||'',carousel:r.carousel||'',
       key:leg+'|'+(r.afskey||[num,t,route].join('|'))};
   });

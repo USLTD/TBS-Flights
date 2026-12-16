@@ -87,12 +87,20 @@ with sync_playwright() as pw:
         event.userChoice=Promise.resolve({outcome:'dismissed'});
         window.dispatchEvent(event);
     }""")
-    page.click('#prompt')
-    assert page.evaluate("window.prompted")
     page.click('#setup .bar button')
+    page.click('#install')
+    assert page.is_hidden('#setup')
+    assert page.evaluate("window.prompted")
+    assert page.is_hidden('#upgrade')
+    page.evaluate("navigator.serviceWorker.dispatchEvent(new Event('controllerchange'))")
+    assert page.is_visible('#upgrade')
     page.evaluate("window.dispatchEvent(new Event('appinstalled'))")
     assert page.is_hidden('#install')
     assert page.locator('.flight').count()==8
+    assert page.locator('#counts .pill').all_text_contents()==['+1']*6
+    page.fill('#query','G9301')
+    assert page.locator('#counts .pill').all_text_contents()==['+1','+0','+0']*2
+    page.fill('#query','')
     assert 'Remaining 2' in page.locator('#counts').inner_text()
     page.locator('.flight').first.click()
     assert page.locator('.route b').all_text_contents()==['SHJ','TBS']
@@ -144,5 +152,16 @@ with sync_playwright() as pw:
     page.click('#close')
     page.click('#shift button:first-child')
     assert page.locator('.flight').count()==6
+    page.click('#options')
+    page.fill('#startMin','10:15')
+    page.fill('#endMin','10:45')
+    page.select_option('#language','ka')
+    page.wait_for_selector('html[lang=ka] .flight')
+    assert page.locator('#period').inner_text()=='16/12 10:15 → 17/12 10:45'
+    assert 'დარჩა' in page.locator('#counts').inner_text()
+    assert 'დროულად' in page.locator('.flight').first.inner_text()
+    for width in (320,360,390,768):
+        page.set_viewport_size(dict(width=width,height=740))
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     assert not errors,errors
     browser.close()

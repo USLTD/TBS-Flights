@@ -1,3 +1,4 @@
+import {ka,tr} from './lang.js';
 import {setup,offlineStatus} from './install.js';
 import {paths} from './icons.js';
 import {period,flights,open,included,counts,stamp,clock,date} from './data.js';
@@ -7,16 +8,18 @@ const icon=name=>'<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentCol
 document.querySelectorAll('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon));
 const pill=(label,ico,color,title='')=>'<span class="pill '+color+'" aria-label="'+esc(title||label)+'">'+icon(ico)+esc(label)+'</span>';
 const glyph={closed:'gate_closed',counter:'counter',boarding:'boarding',call:'last_call',cancel:'cancel',divert:'divert',done:'check',gate:'go_gate',delay:'clock',time:'clock',other:'info'};
-const status=f=>pill(f.remark||(f.est>f.t?'Delayed':(f.est||f.t)<Date.now()?'Overdue':'Scheduled'),glyph[f.state],f.state);
+const status=f=>pill(tr(f.remark||(f.est>f.t?'Delayed':(f.est||f.t)<Date.now()?'Overdue':tr('Scheduled'))),glyph[f.state],f.state);
 const dir=f=>f.arr?'ARR':'DEP';
 const mark=f=>f.logo?'<img loading="lazy" referrerpolicy="no-referrer" alt="" src="https://mobileapp.tavitlab.com/airlines-new/'+esc(f.logo)+'.png">':icon('plane');
 document.addEventListener('error',e=>{if(e.target instanceof HTMLImageElement)e.target.outerHTML=icon('plane')},true);
 let writable=true;
 function read(k,fallback){try{return JSON.parse(localStorage.getItem('tbs.v1.'+k))??fallback}catch{return fallback}}
 function save(k,v){try{localStorage.setItem('tbs.v1.'+k,JSON.stringify(v))}catch{writable=false}}
-const prefs={shift:0,direction:0,all:false,auto:true,summary:false,air:'',city:'',flight:'',...read('settings',{})};
+const prefs={startMin:590,endMin:660,shift:0,direction:0,all:false,auto:true,summary:false,air:'',city:'',flight:'',...read('settings',{})};
 let snapshots=read('schedules',[]),error='',busy=false,controller,shown=[],requested='',lastTry=0;
-const windowNow=()=>period(Date.now(),prefs.shift===1);
+const range=(now,next)=>period(now,next,prefs.startMin,prefs.endMin);
+const windowNow=()=>range(Date.now(),prefs.shift===1);
+const city=f=>ka&&f.cityKa?f.cityKa:f.city;
 function cached(w,list=snapshots){
   const exact=list.find(s=>s.key===w.key);
   if(exact)return exact;
@@ -26,18 +29,18 @@ function cached(w,list=snapshots){
 function summary(rows){
   function group(title,which,cls){
     const c=counts(which);
-    return '<strong class="'+cls+'">'+(cls?icon(cls==='ARR'?'arrive':'depart'):'')+title+' '+(rows?c.remaining:'—')+'</strong>'+
-      [['counter','Counter open'],['boarding','Boarding'],['call','Last call']].map(([k,label])=>pill(rows?'+'+c[k]:'—',glyph[k],k,label+' '+(rows?c[k]:'—'))).join('');
+    return '<strong class="'+cls+'">'+(cls?icon(cls==='ARR'?'arrive':'depart'):'')+tr(title)+' '+(rows?c.remaining:'—')+'</strong>'+
+      [['counter','Counter open'],['boarding','Boarding'],['call','Last call']].map(([k,label])=>cls?pill(rows?'+'+c[k]:'—',glyph[k],k,tr(title)+' '+tr(label)+' '+(rows?c[k]:'—')):'<small>'+tr(k==='counter'?'Counter':label)+'</small>').join('');
   }
   const list=rows||[],c=counts(list);
   $('counts').innerHTML=group('Remaining',list,'')+(prefs.direction===2?'':group('ARR',list.filter(f=>f.arr),'ARR'))+(prefs.direction===1?'':group('DEP',list.filter(f=>!f.arr),'DEP'));
-  $('metrics').innerHTML=['total','done','cancel','divert'].map(k=>pill((rows?c[k]:'—')+' '+k,glyph[k]||'list',k)).join('');
+  $('metrics').innerHTML=['total','done','cancel','divert'].map(k=>pill((rows?c[k]:'—')+' '+tr(k),glyph[k]||'list',k)).join('');
 }
 function row(f,i){
-  return '<button class="flight" data-row="'+i+'"><span class="tile '+dir(f)+'">'+mark(f)+'<span>'+icon(f.arr?'arrive':'depart')+dir(f)+'</span></span>'+
+  return '<button class="flight" data-row="'+i+'"><span class="tile '+dir(f)+'">'+mark(f)+'<span>'+icon(f.arr?'arrive':'depart')+tr(dir(f))+'</span></span>'+
     '<span class="main"><b>'+esc(f.num)+' <span class="'+dir(f)+'">'+esc(f.route)+'</span></b>'+status(f)+'</span>'+
     '<span class="end">'+stamp(f.t)+'<span class="meta">'+(f.est&&f.est!==f.t?pill(clock(f.est),'clock',f.est>f.t?'delay':''):'')+
-    (f.gate?pill(f.gate,'gate','','Gate '+f.gate):'')+'</span></span></button>';
+    (f.gate?pill(f.gate,'gate','',tr('Gate')+' '+f.gate):'')+'</span></span></button>';
 }
 function render(){
   const w=windowNow(),s=cached(w),offline=!navigator.onLine;
@@ -45,25 +48,25 @@ function render(){
   $('sync').disabled=busy;
   const stale=offline||error||s&&Date.now()-s.at>300000;
   $('stamp').className=stale?'warn':'ok';
-  $('stamp').textContent=(offline?'Offline':busy?'Syncing':error?'Retry':stale?'Saved':s?'✓':'')+(s?' '+clock(s.at):'');
-  $('scope').textContent=prefs.all?'All flights':'Open flights';
+  $('stamp').textContent=(offline?tr('Offline'):busy?tr('Syncing'):error?tr('Retry'):stale?tr('Saved'):s?'✓':'')+(s?' '+clock(s.at):'');
+  $('scope').textContent=prefs.all?tr('All flights'):tr('Open flights');
   $('scope').setAttribute('aria-pressed',prefs.all);
   for(const key of ['shift','direction'])Array.from($(key).children).forEach((b,i)=>b.setAttribute('aria-pressed',prefs[key]===i));
   const match=(v,q)=>v.toLowerCase().includes(q.toLowerCase().trim());
   const rows=s?.rows.filter(f=>included(f,w)&&(!prefs.direction||prefs.direction===(f.arr?1:2))&&
-    match([f.num,f.route,f.airline,f.city].join(' '),$('query').value)&&match(f.airline+' '+f.code,prefs.air)&&match(f.route+' '+f.city,prefs.city)&&match(f.num,prefs.flight));
+    match([f.num,f.route,f.airline,f.city,f.cityKa].join(' '),$('query').value)&&match(f.airline+' '+f.code,prefs.air)&&match(f.route+' '+f.city+' '+(f.cityKa||''),prefs.city)&&match(f.num,prefs.flight));
   summary(rows);
   shown=prefs.summary?[]:(rows||[]).filter(f=>prefs.all||open(f));
   $('options').style.color=prefs.air||prefs.city||prefs.flight||prefs.summary?'#ffcf75':'';
   $('board').innerHTML=shown.map(row).join('');
-  $('notice').textContent=!s?(offline?'No saved schedule for this shift. Connect to load it.':error?'Refresh failed · '+error: 'Loading flights…'):
-    (stale?'Saved '+stamp(s.at)+' · ':'')+(prefs.summary?'Summary only':shown.length?shown.length+' flights':'No matching flights')+
-    (error&&!offline?' · Refresh failed':'')+(writable?'':' · Storage unavailable');
+  $('notice').textContent=!s?(offline?tr('No saved schedule for this shift. Connect to load it.'):error?tr('Refresh failed')+' · '+error: tr('Loading flights…')):
+    (stale?tr('Saved')+' '+stamp(s.at)+' · ':'')+(prefs.summary?tr('Summary only'):shown.length?shown.length+' '+tr('flights'):tr('No matching flights'))+
+    (error&&!offline?' · '+tr('Refresh failed'):'')+(writable?'':' · '+tr('Storage unavailable'));
 }
 function remember(w,rows){
   if(!rows.length&&cached(w)?.rows.length)throw Error('Empty schedule');
   const midnight=t=>Math.floor((t+14400000)/86400000)*86400000-14400000;
-  const entry={key:w.key,at:Date.now(),from:midnight(w.start),to:midnight(w.end)+86400000,rows};
+  const entry={key:w.key,at:Date.now(),from:midnight(w.start),to:midnight(w.end+7200000-1)+86400000,rows};
   snapshots=[entry,...snapshots.filter(s=>s.key!==w.key)].slice(0,4);
   save('schedules',snapshots);
   offlineStatus();
@@ -83,17 +86,17 @@ async function refresh(){
 }
 function details(f){
   const airport=(code,city)=>'<div><b>'+esc(code||'—')+'</b><small>'+esc(city)+'</small></div>';
-  const tbs=airport('TBS','Tbilisi'),other=airport(f.route,f.city);
+  const tbs=airport('TBS',tr('Tbilisi')),other=airport(f.route,city(f));
   const time=(label,t)=>'<div>'+label+'<b>'+clock(t)+'</b>'+(date(t)!==date(f.t)?date(t):'')+'</div>';
   const fact=(key,v)=>v?'<div class="line fact"><span>'+key+'</span><b>'+esc(v)+'</b></div>':'';
   const ref=f.actual||f.est,delta=ref?Math.trunc((ref-f.t)/60000):0;
   const d=$('details');
-  d.innerHTML='<div class="hero"><div class="brand"><button id="logo" aria-label="Expand airline logo">'+mark(f)+'</button><div><strong>'+esc(f.num)+'</strong><br><small>'+esc(f.airline)+'</small></div><button id="close" aria-label="Close">'+icon('close')+'</button></div>'+
+  d.innerHTML='<div class="hero"><div class="brand"><button id="logo" aria-label="'+tr("Expand airline logo")+'">'+mark(f)+'</button><div><strong>'+esc(f.num)+'</strong><br><small>'+esc(f.airline)+'</small></div><button id="close" aria-label="'+tr("Close")+'">'+icon('close')+'</button></div>'+
     '<div class="route">'+(f.arr?other:tbs)+'<span></span>'+icon('plane')+'<span></span>'+(f.arr?tbs:other)+'</div></div>'+
-    '<div class="settings"><div class="line"><b>'+date(f.t)+(f.arr?' · Arrival':' · Departure')+'</b>'+status(f)+'</div>'+
-    '<div class="times">'+time('Scheduled',f.t)+(ref?time(f.actual?'Actual':'Estimated',ref):'')+'</div>'+
-    (delta?'<div class="line fact">Difference'+pill((delta>0?'+':'')+delta+' min','clock',delta>0?'delay':'done')+'</div>':'')+
-    (f.actual&&f.est&&f.est!==f.actual?fact('Estimated',stamp(f.est)):'')+fact('Gate',f.gate)+fact('Check-in',f.checkin)+fact('Carousel',f.carousel)+'</div>';
+    '<div class="settings"><div class="line"><b>'+date(f.t)+(f.arr?' · '+tr('Arrival'):' · '+tr('Departure'))+'</b>'+status(f)+'</div>'+
+    '<div class="times">'+time(tr('Scheduled'),f.t)+(ref?time(f.actual?tr('Actual'):tr('Estimated'),ref):'')+'</div>'+
+    (delta?'<div class="line fact">'+tr("Difference")+pill((delta>0?'+':'')+delta+' '+tr('min'),'clock',delta>0?'delay':'done')+'</div>':'')+
+    (f.actual&&f.est&&f.est!==f.actual?fact(tr('Estimated'),stamp(f.est)):'')+fact(tr('Gate'),f.gate)+fact(tr('Check-in'),f.checkin)+fact(tr('Carousel'),f.carousel)+'</div>';
   $('close').onclick=()=>d.close();
   $('logo').onclick=e=>e.currentTarget.setAttribute('aria-pressed',e.currentTarget.classList.toggle('zoom'));
   d.showModal();
@@ -108,9 +111,24 @@ $('sync').onclick=refresh;
 $('query').oninput=render;
 $('stamp').onclick=()=>{
   const s=cached(windowNow());
-  $('infoText').textContent=(s?'Last sync '+stamp(s.at)+' · Tbilisi time. ':'No saved data. ')+(error||'')+(navigator.onLine?'':' Offline.');
+  $('infoText').textContent=(s?tr('Last sync')+' '+stamp(s.at)+' · '+tr('Tbilisi time')+'. ':tr('No saved data.')+' ')+(error||'')+(navigator.onLine?'':' '+tr('Offline')+'.');
   $('info').showModal();
 };
+$('language').value=ka?'ka':'en';
+$('language').onchange=()=>{
+  try{localStorage.setItem('tbs.language',$('language').value);location.reload()}
+  catch{$('notice').textContent=tr('Storage unavailable')}
+};
+for(const k of ['startMin','endMin']){
+  const input=$(k);
+  input.value=new Date(prefs[k]*60000).toISOString().slice(11,16);
+  input.onchange=()=>{
+    if(!input.validity.valid)return;
+    const [h,m]=input.value.split(':').map(Number);
+    prefs[k]=60*h+m;
+    change();offlineStatus();refresh();
+  };
+}
 $('options').onclick=()=>$('prefs').showModal();
 for(const k of ['auto','summary','air','city','flight']){
   const attr=typeof prefs[k]==='boolean'?'checked':'value';
@@ -120,13 +138,13 @@ $('clear').onclick=()=>{for(const k of ['city','flight','air'])prefs[k]=$(k).val
 setup(()=>{
   const saved=read('schedules',[]);
   return [false,true].map(next=>{
-    const w=period(Date.now(),next),s=cached(w,saved);
+    const w=range(Date.now(),next),s=cached(w,saved);
     return s?.rows.some(f=>included(f,w))?stamp(s.at):null;
   });
 },async()=>{
   const now=Date.now();
   const results=await Promise.allSettled([false,true].map(async next=>{
-    const w=period(now,next),ac=new AbortController(),timer=setTimeout(()=>ac.abort(),25000);
+    const w=range(now,next),ac=new AbortController(),timer=setTimeout(()=>ac.abort(),25000);
     try{
       const rows=await flights(w,ac.signal);
       if(!rows.some(f=>included(f,w)))throw Error('No published flights');

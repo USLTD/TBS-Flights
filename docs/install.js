@@ -1,3 +1,4 @@
+import {tr} from './lang.js';
 const $=id=>document.getElementById(id);
 const standalone=matchMedia('(display-mode: standalone)');
 const ios=/iPhone|iPod|iPad/.test(navigator.userAgent)||
@@ -8,8 +9,8 @@ function updateGuide(){
   const native=launched();
   $('install').hidden=native;
   $('guide').hidden=native;
-  $('manage').textContent=native?'Offline access':'Install & offline access';
-  $('setupTitle').textContent=native?'Offline access':'Install TBS Flights';
+  $('manage').textContent=native?tr('Offline access'):tr('Install & offline access');
+  $('setupTitle').textContent=native?tr('Offline access'):tr('Install TBS Flights');
   $('setup').querySelector('h3').hidden=native;
   $('prompt').hidden=!deferred;
   const instructions=ios?[
@@ -23,7 +24,7 @@ function updateGuide(){
     'In Safari, choose File → Add to Dock, then Add.'
   ]:['Use the install icon in the address bar or the browser’s Install app menu. If unavailable, open this site in Chrome or Edge.'];
   $('steps').replaceChildren(...(deferred?[]:instructions).map(t=>{
-    const li=document.createElement('li');li.textContent=t;return li;
+    const li=document.createElement('li');li.textContent=tr(t);return li;
   }));
 }
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;updateGuide()});
@@ -35,26 +36,31 @@ export function offlineStatus(){
   const rows=[['App files',workerState],['Current shift',shifts[0]],['Next shift',shifts[1]]];
   $('storage').replaceChildren(...rows.map(([label,value])=>{
     const row=document.createElement('div'),state=document.createElement('b');
-    state.textContent=value||'Not saved';
+    state.textContent=tr(value||'Not saved');
     state.className=value&&(label!=='App files'||value==='Ready')?'ok':'warn';
-    row.append(label,state);return row;
+    row.append(tr(label),state);return row;
   }));
   $('prepare').disabled=saving||!navigator.onLine;
-  $('prepare').textContent=saving?'Saving…':!navigator.onLine?'Offline':shifts.every(Boolean)?'Refresh both shifts':'Save both shifts offline';
+  $('prepare').textContent=saving?tr('Saving…'):!navigator.onLine?tr('Offline'):shifts.every(Boolean)?tr('Refresh both shifts'):tr('Save both shifts offline');
 }
 async function register(){
   if(!isSecureContext||!navigator.serviceWorker||!window.caches){
     workerState='Unavailable';offlineStatus();return;
   }
+  $('reload').onclick=()=>location.reload();
   const sw=navigator.serviceWorker;
   let controlled=!!sw.controller;
   sw.addEventListener('controllerchange',()=>{
-    if(controlled)location.reload();
+    if(controlled)$('upgrade').hidden=false;
     controlled=true;
   });
   try{
     await sw.register('./sw.js',{updateViaCache:'none'});
     const registration=await sw.ready;
+    const check=()=>{if(navigator.onLine&&!document.hidden)registration.update().catch(()=>{})};
+    setInterval(check,3600000);
+    addEventListener('online',check);
+    document.addEventListener('visibilitychange',check);
     const channel=new MessageChannel();
     channel.port1.onmessage=e=>{workerState=e.data?'Ready':'Incomplete';offlineStatus();channel.port1.close()};
     registration.active.postMessage('check-shell',[channel.port2]);
@@ -68,9 +74,9 @@ export function setup(read,prepare){
     $('prefs').close();
     updateGuide();offlineStatus();$('setup').showModal();
   };
-  $('install').onclick=show;
+  $('install').onclick=()=>deferred?requestInstall():show();
   $('manage').onclick=show;
-  $('prompt').onclick=async()=>{
+  const requestInstall=async()=>{
     const event=deferred;
     if(!event)return;
     deferred=null;
@@ -78,20 +84,59 @@ export function setup(read,prepare){
       await event.prompt();
       const choice=await event.userChoice;
       if(choice.outcome==='accepted')$('setup').close();
-    }catch{$('result').textContent='Use the browser menu to install.'}
+    }catch{if(!$('setup').open)show();$('result').textContent=tr('Use the browser menu to install.')}
     finally{updateGuide()}
   };
+  $('prompt').onclick=requestInstall;
+  androidBanner();
   $('prepare').onclick=async()=>{
     if(saving)return;
     saving=true;$('result').textContent='';offlineStatus();
     try{
       navigator.storage?.persist?.().catch(()=>{});
       const ok=await prepare();
-      $('result').textContent=ok?'Both schedules saved.':'Some flights could not be saved. Check the saved times above.';
-    }catch{$('result').textContent='Saving failed. Try again online.'}
+      $('result').textContent=ok?tr('Both schedules saved.'):tr('Some flights could not be saved. Check the saved times above.');
+    }catch{$('result').textContent=tr('Saving failed. Try again online.')}
     finally{saving=false;offlineStatus()}
   };
   addEventListener('online',offlineStatus);
   addEventListener('offline',offlineStatus);
   register();
+}
+
+// GitHub release assets redirect across origins. Discover the signed APK
+// via GitHub's CORS-enabled JSON API and navigate directly to the asset.
+async function androidBanner(){
+  if(!/Android/i.test(navigator.userAgent)&&navigator.userAgentData?.platform!=='Android')return;
+  try{if(sessionStorage.getItem('tbs.dismissed'))return}catch{}
+  $('android').hidden=false;
+  $('dismiss').onclick=()=>{
+    $('android').hidden=true;
+    try{sessionStorage.setItem('tbs.dismissed','1')}catch{}
+  };
+  const repo='USLTD/TBS-Flights';
+  function show(release){
+    const tag=release?.tag_name;
+    if(!/^v\d+\.\d+\.\d+(-dev\.\d+)?$/.test(tag))return false;
+    const assets=release.assets;
+    const apk=assets.find(a=>/^TBS-Flights-v[\d.]+\.apk$/.test(a.name));
+    const url='https://github.com/'+repo+'/releases/download/'+tag+'/'+apk?.name;
+    if(!apk||apk.browser_download_url!==url||!assets.some(a=>a.name==='latest.json'))return false;
+    $('apk').href=url;
+    $('apk').textContent=tr('Download APK')+' · '+tag+(release.prerelease?' · '+tr('Preview'):'');
+    return true;
+  }
+  try{show(JSON.parse(localStorage.getItem('tbs.apk')))}catch{}
+  async function lookup(){
+    if(!navigator.onLine)return;
+    try{
+      const res=await fetch('https://api.github.com/repos/'+repo+'/releases?per_page=10',{credentials:'omit'});
+      if(!res.ok)return;
+      const releases=await res.json();
+      const match=releases.filter(r=>!r.draft).sort((a,b)=>Date.parse(b.published_at)-Date.parse(a.published_at)).find(show);
+      if(match)localStorage.setItem('tbs.apk',JSON.stringify(match));
+    }catch{}
+  }
+  addEventListener('online',lookup);
+  lookup();
 }
