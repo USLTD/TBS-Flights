@@ -219,10 +219,15 @@ for(const k of ['startMin','endMin']){
   };
 }
 $('options').onclick=()=>$('prefs').showModal();
-for(const k of ['auto','summary','air','city','flight','density','black']){
+for(const k of ['auto','summary','air','city','flight','black']){
   const attr=typeof prefs[k]==='boolean'?'checked':'value';
   $(k)[attr]=prefs[k];$(k).oninput=()=>{prefs[k]=$(k)[attr];change()};
 }
+$('density').value=prefs.density;
+$('density').onchange=()=>{
+  prefs.density=$('density').value;
+  change();
+};
 $('clear').onclick=()=>{badge='';onlyPins=false;for(const k of ['city','flight','air'])prefs[k]=$(k).value='';$('query').value='';change()};
 $('lead').value=prefs.lead;
 $('lead').onchange=()=>{

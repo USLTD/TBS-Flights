@@ -101,7 +101,29 @@ body:has(dialog[open]){overflow:hidden}
 aside{display:flex;align-items:center;flex-wrap:wrap;gap:6px;background:var(--paper);border-radius:10px;padding:5px 10px;margin-top:7px;font-size:13px}
 aside strong{flex:1 1 110px}
 aside a,aside button{color:var(--blue);font-weight:650;min-height:36px;display:flex;align-items:center}
-#dismiss{width:36px}
+#android{
+  display:grid;grid-template-columns:40px minmax(0,1fr) 40px;gap:8px 10px;
+  align-items:start;padding:10px 6px 10px 12px;border:1px solid var(--line);border-radius:14px
+}
+#android img{border-radius:10px;align-self:center}
+.nativeCopy{display:grid;gap:3px;line-height:1.35}
+#androidTitle{font-size:15px}
+.nativeCopy span,#apkVersion{color:var(--muted);font-size:12px}
+#dismiss{width:40px;height:40px;color:var(--muted);font-size:17px}
+.nativeActions{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+#apk{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:9px;padding:0 12px;min-height:40px;background:var(--blue);color:var(--paper);text-decoration:none}
+#apkVersion{flex:1 1 100px;line-height:1.4}
+#nativeLink{display:block;text-align:center;color:var(--blue);padding:12px 0;font-weight:600}
+@media(min-width:600px){
+  #android{grid-template-columns:40px minmax(0,1fr) auto 40px;align-items:center}
+  .nativeActions{grid-column:3;grid-row:1;display:grid;text-align:center}
+  #dismiss{grid-column:4;grid-row:1}
+}
+@media(max-width:420px){
+  .bar #install{max-width:30%;padding:4px}
+  header h1{font-size:16px;gap:4px}
+  header .bar{gap:3px}
+}
 .settings select,.settings input[type=time]{background:var(--bg);color:var(--ink);font:inherit;min-height:38px;border:none;padding:5px;border-radius:6px}
 .settings h3{margin-top:12px}
 body{overflow-wrap:anywhere}
@@ -143,10 +165,34 @@ html.black{color-scheme:dark;--bg:#000;--navy:#000;--paper:#000;--ink:#f3f7ff;--
 #infoText,#alerts{white-space:pre-line}
 #lead{width:6em;background:var(--bg);padding:8px;border-radius:8px}
 .flight .end small{color:var(--muted)}
-[data-density=compact] .flight{padding-block:4px;gap:4px}
-[data-density=compact] .flight b{font-size:14px}
-[data-density=compact] .flight .pill{padding:2px 4px;font-size:11px}
-[data-density=comfortable] .flight{padding-block:15px}
-[data-density=comfortable] .flight b{font-size:18px}
-[data-density=comfortable] .flight .pill{padding:6px;font-size:14px}
+/* Keep the same content in all three modes. Rows can grow for long remarks. */
+:root{
+  --row:68px;--py:8px;--gap:7px;--inner:4px;--number:16px;--time:14px;
+  --badge:12px;--badge-y:4px;--logo:32px;--tile:44px;--control:38px;--count:32px;--grid-gap:5px
+}
+:root[data-density=compact]{
+  --row:48px;--py:3px;--gap:4px;--inner:1px;--number:14px;--time:12px;
+  --badge:11px;--badge-y:2px;--logo:24px;--tile:39px;--control:33px;--count:27px;--grid-gap:3px
+}
+:root[data-density=comfortable]{
+  --row:90px;--py:13px;--gap:9px;--inner:6px;--number:18px;--time:16px;
+  --badge:14px;--badge-y:6px;--logo:40px;--tile:52px;--control:46px;--count:40px;--grid-gap:7px
+}
+.flight{grid-template-columns:var(--tile) minmax(0,1fr) minmax(0,36%);min-height:var(--row);padding-block:var(--py);gap:var(--gap)}
+.flight .main,.flight .end{gap:var(--inner)}
+.flight b{font-size:var(--number)}
+.flight .end,nav button{font-size:var(--time)}
+.flight .tile img,.flight .tile>svg{width:var(--logo);height:calc(var(--logo)*.8)}
+.flight .pill,#counts .pill,#metrics .pill{font-size:var(--badge);padding-block:var(--badge-y)}
+#counts,#metrics{gap:var(--grid-gap)}
+#counts button .pill{min-height:var(--count)}
+#counts strong{font-size:var(--time)}
+#counts strong:first-child{font-size:var(--number)}
+#metrics{margin:var(--grid-gap) 0}
+nav button,.quick button,.hour{min-height:var(--control)}
+.quick button,.hour{font-size:calc(var(--badge) + 1px)}
+@media(max-width:380px){
+  .flight .pill,#counts .pill{padding-inline:3px;gap:2px}
+  #counts{grid-template-columns:1.7fr repeat(3,minmax(0,1fr))}
+}
 @media(max-height:530px){#sticky{position:static}}

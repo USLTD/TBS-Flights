@@ -22,9 +22,16 @@
 <button id="options" aria-label="Options and installation"><i data-icon="settings"></i></button></div></header>
 <main>
 <aside id="upgrade" hidden role="status"><strong>Update available</strong><button id="reload">Reload</button></aside>
-<aside id="android" hidden><strong>Recommended for Android</strong>
-<a id="apk" href="https://github.com/USLTD/TBS-Flights/releases">Releases</a>
-<button id="dismiss" aria-label="Close"><i data-icon="close"></i></button></aside>
+<aside id="android" hidden aria-labelledby="androidTitle">
+<img src="./icon-192.png" width="40" height="40" alt="">
+<div class="nativeCopy"><strong id="androidTitle">TBS Flights for Android</strong>
+<span>Get background flight alerts and a home screen widget.</span></div>
+<button id="dismiss" aria-label="Close"><i data-icon="close"></i></button>
+<div class="nativeActions">
+<a id="apk" aria-describedby="apkVersion"><i data-icon="update"></i>Download APK</a>
+<small id="apkVersion"></small>
+</div>
+</aside>
 <section class="panel">
 <nav id="shift" aria-label="Shift"><button>Current shift</button><button>Next shift</button></nav>
 <div class="range"><i data-icon="calendar"></i><span id="period"></span><button id="stamp" aria-live="polite">Loading…</button></div>
@@ -58,6 +65,7 @@
 <label>Airport or city<input id="city" type="text"></label>
 <label>Flight number<input id="flight" type="text"></label>
 <button id="clear" type="button">Clear filters</button>
+<a id="nativeLink" hidden href="https://github.com/USLTD/TBS-Flights/releases">TBS Flights for Android</a>
 <button id="manage" type="button"><i data-icon="update"></i> Install &amp; offline access</button>
 <button class="primary">Done</button>
 </div></form></dialog>

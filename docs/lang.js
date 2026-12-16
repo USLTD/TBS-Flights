@@ -166,7 +166,9 @@ const words={
   "In Safari, choose File → Add to Dock, then Add.": "Safari-ში აირჩიეთ File → Add to Dock და შემდეგ Add.",
   "Use the install icon in the address bar or the browser’s Install app menu. If unavailable, open this site in Chrome or Edge.": "გამოიყენეთ დაყენების ხატულა ან ბრაუზერის მენიუ. თუ მიუწვდომელია, გახსენით Chrome-ში ან Edge-ში.",
   "Use the browser menu to install.": "დასაყენებლად გამოიყენეთ ბრაუზერის მენიუ.",
-  "Recommended for Android": "რეკომენდებულია Android-ისთვის",
+  "TBS Flights for Android": "TBS Flights Android-ისთვის",
+  "Get background flight alerts and a home screen widget.": "მიიღეთ რეისის შეტყობინებები ფონურ რეჟიმში და დაამატეთ ვიჯეტი მთავარ ეკრანზე.",
+  "Install web app": "ვებაპის დაყენება",
   "Download APK": "ჩამოტვირთეთ APK",
   "Releases": "ვერსიები",
   "Preview": "საცდელი"

@@ -108,22 +108,34 @@ export function setup(read,prepare){
 // via GitHub's CORS-enabled JSON API and navigate directly to the asset.
 async function androidBanner(){
   if(!/Android/i.test(navigator.userAgent)&&navigator.userAgentData?.platform!=='Android')return;
-  try{if(sessionStorage.getItem('tbs.dismissed'))return}catch{}
-  $('android').hidden=false;
+  const banner=$('android'),link=$('nativeLink');
+  $('install').textContent=tr('Install web app');
+  let dismissed=false,ready=false;
+  try{dismissed=localStorage.getItem('tbs.hideAndroid')==='1'}catch{}
+  function display(){
+    banner.hidden=dismissed||!ready||!navigator.onLine;
+    link.hidden=!navigator.onLine;
+  }
   $('dismiss').onclick=()=>{
-    $('android').hidden=true;
-    try{sessionStorage.setItem('tbs.dismissed','1')}catch{}
+    dismissed=true;display();
+    try{localStorage.setItem('tbs.hideAndroid','1')}catch{}
   };
+  display();
   const repo='USLTD/TBS-Flights';
   function show(release){
     const tag=release?.tag_name;
-    if(!/^v\d+\.\d+\.\d+(-dev\.\d+)?$/.test(tag))return false;
-    const assets=release.assets;
-    const apk=assets.find(a=>/^TBS-Flights-v[\d.]+\.apk$/.test(a.name));
-    const url='https://github.com/'+repo+'/releases/download/'+tag+'/'+apk?.name;
-    if(!apk||apk.browser_download_url!==url||!assets.some(a=>a.name==='latest.json'))return false;
-    $('apk').href=url;
-    $('apk').textContent=tr('Download APK')+' · '+tag+(release.prerelease?' · '+tr('Preview'):'');
+    if(!/^v\d+\.\d+\.\d+(-dev\.\d+)?$/.test(tag)||!Array.isArray(release.assets))return false;
+    const name='TBS-Flights-'+tag.split('-')[0]+'.apk';
+    const uploaded=a=>!a.state||a.state==='uploaded';
+    const apk=release.assets.find(a=>a.name===name&&uploaded(a));
+    const url='https://github.com/'+repo+'/releases/download/'+tag+'/'+name;
+    if(apk?.browser_download_url!==url||!release.assets.some(a=>a.name==='latest.json'&&uploaded(a)))return false;
+    const version=tag.replace('-dev.',' · '+tr('Preview')+' ');
+    const size=apk.size>0?' · '+Math.ceil(apk.size/1024)+' KiB':'';
+    $('apk').href=link.href=url;
+    $('apkVersion').textContent=version+size;
+    link.textContent=tr('Download APK')+' · '+version;
+    ready=true;display();
     return true;
   }
   try{show(JSON.parse(localStorage.getItem('tbs.apk')))}catch{}
@@ -137,6 +149,7 @@ async function androidBanner(){
       if(match)localStorage.setItem('tbs.apk',JSON.stringify(match));
     }catch{}
   }
-  addEventListener('online',lookup);
+  addEventListener('offline',display);
+  addEventListener('online',()=>{display();lookup()});
   lookup();
 }

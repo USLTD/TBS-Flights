@@ -62,16 +62,28 @@ with sync_playwright() as pw:
     apk=f'https://github.com/USLTD/TBS-Flights/releases/download/{tag}/{name}'
     android.route('https://api.github.com/**',lambda r:r.fulfill(
         headers={'Access-Control-Allow-Origin':'*'},
-        json=[dict(tag_name=tag,prerelease=True,assets=[dict(name=name,browser_download_url=apk),dict(name='latest.json')])]))
+        json=[dict(tag_name=tag,prerelease=True,assets=[dict(name=name,browser_download_url=apk,size=76036),dict(name='latest.json')])]))
     mobile=android.new_page()
     mobile.clock.set_fixed_time('2026-12-16T15:00:00Z')
     mobile.goto('http://127.0.0.1:%d/docs/'%server.server_port)
     mobile.wait_for_selector('#apk[href$=".apk"]',timeout=8000)
     assert mobile.locator('#apk').get_attribute('href')==apk
-    assert 'Preview' in mobile.locator('#apk').inner_text()
+    assert mobile.locator('#apk').inner_text().strip()=='Download APK'
+    assert 'Preview 10' in mobile.locator('#apkVersion').inner_text()
+    assert '75 KiB' in mobile.locator('#apkVersion').inner_text()
+    assert 'background' in mobile.locator('#android').inner_text()
+    assert 'web app' in mobile.locator('#install').inner_text()
+    for width in (320,390,760):
+        mobile.set_viewport_size(dict(width=width,height=760))
+        assert mobile.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    mobile.set_viewport_size(dict(width=320,height=680))
     assert mobile.evaluate('document.documentElement.scrollWidth<=320')
     mobile.click('#dismiss')
     assert mobile.is_hidden('#android')
+    mobile.reload(wait_until='domcontentloaded')
+    mobile.click('#options')
+    assert mobile.is_hidden('#android')
+    assert mobile.locator('#nativeLink').get_attribute('href')==apk
     android.close()
     page=context.new_page()
     errors=[]
@@ -116,6 +128,23 @@ with sync_playwright() as pw:
     page.evaluate("window.dispatchEvent(new Event('appinstalled'))")
     assert page.is_hidden('#install')
     assert page.locator('.flight').count()==8
+    assert page.is_hidden('#android')
+    for width in (320,390,768):
+        page.set_viewport_size(dict(width=width,height=844))
+        dimensions=[]
+        for mode in ('compact','normal','comfortable'):
+            page.click('#options')
+            page.select_option('#density',mode)
+            page.click('#prefs .primary')
+            dimensions.append(page.evaluate("""() => ['.flight','#sticky','.flight .pill'].map(
+                k=>document.querySelector(k).getBoundingClientRect().height)"""))
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        print('Width',width,'row/summary/badge sizes',dimensions,flush=True)
+        for low,mid,high in zip(*dimensions):assert low<mid<high,(width,dimensions)
+    page.set_viewport_size(dict(width=390,height=844))
+    page.click('#options')
+    page.select_option('#density','normal')
+    page.click('#prefs .primary')
     assert page.locator('#counts .pill').all_text_contents()==['+1']*6
     page.click('[data-status="DEP-boarding"]')
     assert page.locator('.flight').count()==1
