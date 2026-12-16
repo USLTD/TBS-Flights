@@ -1,0 +1,31 @@
+# TBS Flights
+
+Native Java flight board for Tbilisi Airport. Uses TAV Mobile data, local caching and optional foreground refresh. Android 6 or newer.
+
+## Build in Termux
+
+```sh
+pkg install git
+git clone https://github.com/USLTD/TBS-Flights.git
+cd TBS-Flights
+bash setup-termux.sh
+termux-open dist/TBS-Flights.apk
+```
+
+Use `bash build.sh` for later builds and `bash test.sh` for the Java tests. Keep the original `.tools/tbs-debug.p12` when changing directories or use the APK_KEYSTORE environment variable to point at the existing file. The local build generates a new key if the file is missing. Back up the original key privately.
+
+## GitHub Actions
+
+Pull requests and main pushes test the app and produce an unsigned R8-optimized APK and mapping file. Publishing runs separately on a matching version tag or a manual Android run from main with **publish** selected. Update versionCode and versionName before each new release. The version tag must match the manifest, for example v2.9.0.
+
+Set repository Actions secrets APK_KEYSTORE_BASE64 (base64-encoded PKCS12), APK_KEYSTORE_PASSWORD and APK_KEY_ALIAS. The local build uses the same password for store and key. The release job signs and verifies the APK before publishing it with a SHA-256 checksum. Keep the mapping artifact for crash analysis.
+
+## Flight counts
+
+All times use Asia/Tbilisi. From 09:50 the current shift ends the following morning at 11:00. Before 09:50 the current view covers the remaining time through 11:00 today. Next starts at the next 09:50.
+
+Arrivals use scheduled time. Departures qualify when the estimated two-hour check-in period overlaps the selected window. A later estimated departure extends the period. The same flight may affect adjacent shifts.
+
+Remaining includes scheduled, delayed, go-to-gate and unknown flights. Counter open, boarding and last/final call appear only as separate additions. Gate closed appears only in All flights and contributes to no count. Total includes remaining, completed, cancelled and diverted. When TAV omits a remark, the app derives a neutral label from the timetable and indicates the missing remark in details.
+
+The app uses the TAV mobile getList endpoint and embedded public client key. Run `python verify-tav.py` or `python audit-tav-status.py` for live diagnostics.
