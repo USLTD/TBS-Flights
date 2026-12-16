@@ -16,7 +16,7 @@ Use `bash build.sh` for later builds and `bash test.sh` for the Java tests. Keep
 
 ## GitHub Actions
 
-Pull requests and main pushes test the app and produce an unsigned R8-optimized APK and mapping file. Publishing runs separately on a matching version tag or a manual Android run from main with **publish** selected. Update versionCode and versionName before each new release. The version tag must match the manifest, for example v2.9.0.
+Pull requests and main pushes test the app and produce an unsigned R8-optimized APK and mapping file. Publishing runs separately on a matching version tag or a manual Android run from main with **publish** selected. Update versionCode and versionName before each new release. The version tag must match the manifest, for example v2.10.0.
 
 Set repository Actions secrets APK_KEYSTORE_BASE64 (base64-encoded PKCS12), APK_KEYSTORE_PASSWORD and APK_KEY_ALIAS. The local build uses the same password for store and key. The release job signs and verifies the APK before publishing it with a SHA-256 checksum. Keep the mapping artifact for crash analysis.
 
@@ -29,3 +29,9 @@ Arrivals use scheduled time. Departures qualify when the estimated two-hour chec
 Remaining includes scheduled, delayed, go-to-gate and unknown flights. Counter open, boarding and last/final call appear only as separate additions. Gate closed appears only in All flights and contributes to no count. Total includes remaining, completed, cancelled and diverted. When TAV omits a remark, the app derives a neutral label from the timetable and indicates the missing remark in details.
 
 The app uses the TAV mobile getList endpoint and embedded public client key. Run `python verify-tav.py` or `python audit-tav-status.py` for live diagnostics.
+
+## Airline images
+
+The app uses TAV Mobile's airlineImage filename, normalizing GIF names to PNG and falling back to a two-character airline code when the filename is missing or invalid. Images come from https://mobileapp.tavitlab.com/airlines-new/ over HTTPS without the flight API token. The flight board remains usable while they load. A plane icon appears if the logo is unavailable.
+
+The app keeps 48 decoded thumbnails in memory and up to 8 MiB of original images in its cache directory. Disk entries are refreshed after seven days on a memory miss. Stale images can be reused offline. Clear the app cache in Android settings to remove downloaded files.

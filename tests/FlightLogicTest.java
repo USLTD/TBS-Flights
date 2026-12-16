@@ -89,6 +89,14 @@ public final class FlightLogicTest {
         eq(FlightLogic.status(" ",true,scheduled,est,null,scheduled-60000).displayLabel(),"Delayed");
         eq(FlightLogic.status(null,true,scheduled,null,null,now).displayLabel(),"Overdue");
         eq(FlightLogic.status("GO TO GATE",false,scheduled,est,null,now).displayLabel(),"GO TO GATE");
+        eq(FlightLogic.logoName("G9.gif","3L"),"G9.png");
+        eq(FlightLogic.logoName("https://mobileapp.tavitlab.com/airlines/BT.GIF",""),"BT.png");
+        eq(FlightLogic.logoName("http://mobileapp.tavitlab.com/airlines-new/TK.png",""),"TK.png");
+        eq(FlightLogic.logoName(null,"fz"),"FZ.png");
+        eq(FlightLogic.logoName("","3L"),"3L.png");
+        eq(FlightLogic.logoName("../bad.png",""),"");
+        eq(FlightLogic.logoName("https://example.org/logo.png","G9"),"G9.png");
+        eq(FlightLogic.logoName("x.png?y","/x"),"");
         System.out.println("Passed "+checks+" status/date assertions");
     }
 }

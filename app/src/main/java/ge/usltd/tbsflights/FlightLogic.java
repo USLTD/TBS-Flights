@@ -6,6 +6,16 @@ import java.util.*;
 /** Pure Java domain logic; Android-independent and unit tested. */
 public final class FlightLogic {
     private FlightLogic() {}
+
+    // Only a safe basename can reach the fixed TAV image host and cache.
+    static String logoName(String supplied,String iata){
+        String name=supplied==null?"":supplied.trim();
+        name=name.replaceFirst("(?i)^https?://mobileapp[.]tavitlab[.]com/airlines(?:-new)?/","");
+        if(name.matches("(?i)[a-z0-9_-]{1,48}[.](gif|png)"))
+            return name.substring(0,name.length()-4)+".png";
+        String code=iata==null?"":iata.trim().toUpperCase(Locale.ROOT);
+        return code.matches("[A-Z0-9]{2}")?code+".png":"";
+    }
     public static final TimeZone TZ=TimeZone.getTimeZone("Asia/Tbilisi");
     public static final long MINUTE=60000L;
     public static final long CHECK_IN_LEAD=120*MINUTE;
