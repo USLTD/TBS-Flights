@@ -16,7 +16,7 @@ Use `bash build.sh` for later builds and `bash test.sh` for the Java tests. Keep
 
 ## GitHub Actions
 
-Pull requests and main pushes test the app and produce an unsigned R8-optimized APK and mapping file. Main pushes also publish a signed prerelease with a unique dev run number. Stable publishing runs separately on a matching version tag or a manual Android run from main with **publish** selected. Update versionCode and versionName before each new release. The version tag must match the manifest, for example v2.11.0.
+Pull requests and main pushes test the app and produce an unsigned R8-optimized APK and mapping file. Main pushes also publish a signed prerelease with a unique dev run number. Stable publishing runs separately on a matching version tag or a manual Android run from main with **publish** selected. Update versionCode and versionName before each new release. The version tag must match the manifest, for example v2.12.0.
 
 Set repository Actions secrets APK_KEYSTORE_BASE64 (base64-encoded PKCS12), APK_KEYSTORE_PASSWORD and APK_KEY_ALIAS. The local build uses the same password for store and key. The release job signs and verifies the APK before publishing it with a SHA-256 checksum. Keep the mapping artifact for crash analysis.
 
@@ -37,3 +37,5 @@ The app uses TAV Mobile's airlineImage filename, normalizing GIF names to PNG an
 The app keeps 48 decoded thumbnails in memory and up to 8 MiB of original images in its cache directory. Disk entries are refreshed after seven days on a memory miss. Stale images can be reused offline. Clear the app cache in Android settings to remove downloaded files.
 
 Flight details decode a larger airline image from the cached original (up to 2048 px). Tap the image to expand it.
+
+The Route dialog shows origin and destination in travel order. All times refer to Tbilisi. The displayed offset uses actual time when present, otherwise estimated time, compared with schedule.

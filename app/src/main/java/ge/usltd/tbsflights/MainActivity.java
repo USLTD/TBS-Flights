@@ -128,20 +128,49 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Options").setIcon(icon("settings",muted,24)).setView(scroll).setPositiveButton("Apply",(d,w)->{showAll=aAll.isChecked();summary=aSummary.isChecked();auto=aAuto.isChecked();airline=a.getText().toString().trim();route=r.getText().toString().trim();flight=f.getText().toString().trim();saveSettings();render();}).setNeutralButton("Clear filters",(d,w)->{airline=route=flight="";showAll=aAll.isChecked();summary=aSummary.isChecked();auto=aAuto.isChecked();saveSettings();render();}).setNegativeButton("Cancel",null).show();
     }
     private static String time(Long t){return t==null?"—":FlightLogic.fmt(t,"dd/MM HH:mm");}
+    private LinearLayout airport(String code,String city,boolean right){
+        LinearLayout side=col();
+        int gravity=right?Gravity.END:Gravity.START;
+        TextView id=text(code.isEmpty()?"—":code,27,Color.WHITE,true);
+        id.setGravity(gravity);
+        if(Build.VERSION.SDK_INT>=26)id.setAutoSizeTextTypeUniformWithConfiguration(14,27,1,TypedValue.COMPLEX_UNIT_SP);
+        id.setMaxLines(1);
+        add(side,id);
+        TextView label=text(city,13,0xffcce2f1,false);
+        label.setGravity(gravity);
+        add(side,label);
+        return side;
+    }
+    private LinearLayout detailTime(String label,long value,long scheduled){
+        LinearLayout block=col();
+        add(block,text(label,12,muted,false));
+        TextView clock=text(FlightLogic.fmt(value,"HH:mm"),24,fg,true);
+        if(Build.VERSION.SDK_INT>=26)clock.setAutoSizeTextTypeUniformWithConfiguration(14,24,1,TypedValue.COMPLEX_UNIT_SP);
+        clock.setMaxLines(1);
+        add(block,clock);
+        if(!FlightLogic.fmt(value,"yyyyMMdd").equals(FlightLogic.fmt(scheduled,"yyyyMMdd")))
+            add(block,text(FlightLogic.fmt(value,"dd/MM"),12,muted,true));
+        return block;
+    }
+    private void detailField(LinearLayout body,String label,String value,String glyph){
+        if(value.trim().isEmpty())return;
+        LinearLayout field=row();
+        field.setPadding(0,dp(7),0,dp(7));
+        TextView key=text(label,14,muted,false);
+        leading(key,glyph,muted,17);
+        weighted(field,key);
+        TextView data=text(value,16,fg,true);
+        data.setGravity(Gravity.END);
+        weighted(field,data);
+        add(body,field);
+    }
     private void details(Flight f){
         FlightLogic.Status s=f.status(System.currentTimeMillis());
-        StringBuilder body=new StringBuilder(f.airline);
-        if(!f.city.isEmpty())body.append("\n").append(f.city);
-        body.append("\n\nStatus: ").append(s.displayLabel());
-        if(s.remark.trim().isEmpty())body.append(" (no TAV remark)");
-        body.append("\nScheduled: ").append(time(f.scheduled));
-        if(f.estimated!=null&&f.estimated!=f.scheduled)body.append("\nEstimated: ").append(time(f.estimated));
-        if(f.actual!=null)body.append("\nActual (ATAD): ").append(time(f.actual));
-        if(!f.gate.isEmpty())body.append("\nGate: ").append(f.gate);
-        if(!f.checkin.isEmpty())body.append("\nCheck-in: ").append(f.checkin);
-        if(!f.carousel.isEmpty())body.append("\nCarousel: ").append(f.carousel);
         LinearLayout panel=col();
-        panel.setPadding(dp(18),dp(14),dp(18),0);
+        panel.setBackgroundColor(bg);
+        LinearLayout header=col();
+        header.setBackgroundColor(accent);
+        pad(header,16);
         LinearLayout head=row();
         ImageView flag=new ImageView(this);
         flag.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -160,17 +189,95 @@ public final class MainActivity extends Activity {
         });
         flag.setEnabled(false);
         logos.bindDetail(flag,f.logo);
-        head.addView(flag,new LinearLayout.LayoutParams(dp(88),dp(88)));
-        TextView title=text(f.number+" · "+f.route,20,fg,true);
-        title.setPadding(dp(12),0,0,0);
-        weighted(head,title);
-        add(panel,head);
-        TextView message=text(body.toString(),16,fg,false);
-        message.setPadding(0,dp(8),0,0);
-        add(panel,message);
+        flag.setBackground(shape(Color.WHITE,0,8));
+        pad(flag,4);
+        head.addView(flag,new LinearLayout.LayoutParams(dp(64),dp(64)));
+        LinearLayout summary=col();
+        summary.setPadding(dp(12),0,0,0);
+        add(summary,text(f.number,21,Color.WHITE,true));
+        if(!f.airline.isEmpty())add(summary,text(f.airline,13,0xffcce2f1,false));
+        weighted(head,summary);
+        ImageButton close=action("close","Close flight details");
+        head.addView(close,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        add(header,head);
+
+        LinearLayout route=row();
+        route.setGravity(Gravity.TOP);
+        route.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        route.setPadding(0,dp(14),0,0);
+        weighted(route,airport(f.arrival?f.route:"TBS",f.arrival?f.city:"Tbilisi",false));
+        LinearLayout path=row();
+        for(int i=0;i<2;i++){
+            View line=new View(this);
+            line.setBackgroundColor(0xff9ebccc);
+            path.addView(line,new LinearLayout.LayoutParams(0,dp(1),1));
+            if(i==0){
+                ImageView plane=new ImageView(this);
+                plane.setImageDrawable(icon("plane",Color.WHITE,20));
+                plane.setRotation(90);
+                path.addView(plane,new LinearLayout.LayoutParams(dp(26),dp(22)));
+            }
+        }
+        route.addView(path,new LinearLayout.LayoutParams(dp(62),dp(32)));
+        weighted(route,airport(f.arrival?"TBS":f.route,f.arrival?"Tbilisi":f.city,true));
+        add(header,route);
+        add(panel,header);
+
+        LinearLayout body=col();
+        body.setPadding(dp(16),dp(14),dp(16),dp(8));
+        boolean narrow=getResources().getConfiguration().screenWidthDp<350||
+            getResources().getConfiguration().fontScale>1.2f;
+        LinearLayout info=narrow?col():row();
+        TextView date=text(FlightLogic.fmt(f.scheduled,"dd/MM")+(f.arrival?" · Arrival":" · Departure"),13,muted,true);
+        leading(date,f.arrival?"arrive":"depart",f.arrival?arrivalColor:departureColor,15);
+        date.setPadding(0,dp(4),dp(4),dp(4));
+        if(narrow)add(info,date);else weighted(info,date);
+        TextView status=badge(s.displayLabel(),statusIcon(s),s.color,12);
+        status.setMaxLines(Integer.MAX_VALUE);
+        status.setEllipsize(null);
+        if(!narrow)status.setMaxWidth(dp(146));
+        info.addView(status,new LinearLayout.LayoutParams(-2,-2));
+        add(body,info);
+        LinearLayout times=row();
+        times.setGravity(Gravity.TOP);
+        times.setPadding(0,dp(14),0,dp(12));
+        weighted(times,detailTime("Scheduled",f.scheduled,f.scheduled));
+        if(f.estimated!=null||f.actual!=null){
+            View divider=new View(this);
+            divider.setBackgroundColor(dividerColor);
+            times.addView(divider,new LinearLayout.LayoutParams(dp(1),dp(46)));
+            boolean actual=f.actual!=null;
+            LinearLayout other=detailTime(actual?"Actual":"Estimated",actual?f.actual:f.estimated,f.scheduled);
+            other.setPadding(dp(12),0,0,0);
+            weighted(times,other);
+        }
+        add(body,times);
+        View line=new View(this);
+        line.setBackgroundColor(dividerColor);
+        body.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
+        if(f.actual!=null&&f.estimated!=null&&!f.estimated.equals(f.actual))
+            detailField(body,"Estimated",time(f.estimated),"clock");
+        LinearLayout bottom=row();
+        bottom.setPadding(0,dp(8),0,0);
+        if(!f.gate.isEmpty()){
+            TextView gate=text("Gate "+f.gate,19,fg,true);
+            leading(gate,"gate",departureColor,22);
+            weighted(bottom,gate);
+        }
+        Long reference=f.actual!=null?f.actual:f.estimated;
+        if(reference!=null){
+            long minutes=(reference-f.scheduled)/FlightLogic.MINUTE;
+            if(minutes!=0)bottom.addView(badge((minutes>0?"+":"")+minutes+" min","clock",
+                minutes>0?0xffc98420:departureColor,12),new LinearLayout.LayoutParams(-2,-2));
+        }
+        if(bottom.getChildCount()>0)add(body,bottom);
+        detailField(body,"Check-in",f.checkin,"counter");
+        detailField(body,"Carousel",f.carousel,"baggage");
+        add(panel,body);
         ScrollView scroll=new ScrollView(this);
         scroll.addView(panel);
-        AlertDialog dialog=new AlertDialog.Builder(this).setView(scroll).setPositiveButton("OK",null).show();
+        AlertDialog dialog=new AlertDialog.Builder(this).setView(scroll).setPositiveButton("Close",null).show();
+        close.setOnClickListener(v->dialog.dismiss());
         dialog.setOnDismissListener(ignored->flag.setTag(null));
     }
     private static final class Snapshot{
