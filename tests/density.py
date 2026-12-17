@@ -53,3 +53,19 @@ for mode in ['Compact','Comfortable','Normal']:
     if mode=='Compact':assert height<normal
     if mode=='Comfortable':assert height>normal
     if mode=='Normal':assert height==normal
+
+# Both fixture responses include the same 11:50 departure. Its passenger
+# window opens at 09:50, during the overlap with the first shift.
+tap('Handover')
+find('Remaining 3')
+tap('Shared only')
+find('Matches 1')
+find('Remaining 3')
+find('Shared')
+flight=next(n for n in screen().iter('node') if 'G9999' in n.get('text',''))
+x,y,r,b=bounds(flight)
+adb('input','swipe',(x+r)//2,(y+b)//2,(x+r)//2,(y+b)//2,800)
+find('Share')
+find('Pin flight')
+tap('Copy number')
+print('PASS shared departure deduplication, independent totals and quick actions',flush=True)

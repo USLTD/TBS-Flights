@@ -168,13 +168,16 @@ public final class MainActivity extends Activity {
         stats=new CountRow("Remaining",null,fg,true);arrStats=new CountRow("ARR","arrive",arrivalColor,false);depStats=new CountRow("DEP","depart",departureColor,false);add(header,stats);add(header,arrStats);add(header,depStats);
         LinearLayout metrics=row();metrics.setPadding(0,dp(3),0,dp(2));totals=new TextView[]{badge("— total","list",muted,11),badge("— done","check",departureColor,11),badge("— cancel","cancel",0xffd84a4a,11),badge("— divert","divert",0xffb07830,11)};for(TextView t:totals)cell(metrics,t,1);add(header,metrics);
         summaryPanel=header;
-        add(root,header);
+        Configuration cfg=getResources().getConfiguration();
+        boolean smallScreen=cfg.screenHeightDp/cfg.fontScale<500;
+        if(!smallScreen)add(root,header);
         miniBar=row();miniBar.setBackgroundColor(headerBg);miniBar.setVisibility(View.GONE);
         mini=text("",12,fg,true);pad(mini,7);weighted(miniBar,mini);
-        mini.setOnClickListener(v->{expanded=true;summaryPanel.setVisibility(View.VISIBLE);miniBar.setVisibility(View.GONE);});
+        mini.setOnClickListener(v->{if(smallScreen)list.setSelection(0);expanded=true;summaryPanel.setVisibility(View.VISIBLE);miniBar.setVisibility(View.GONE);});
         jump=text("Jump to now",12,arrivalColor,true);pad(jump,8);jump.setOnClickListener(v->jumpNow());
         miniBar.addView(jump);add(root,miniBar);
-        header=col();header.setPadding(dp(8),0,dp(8),dp(4));
+        if(smallScreen){LinearLayout wrapper=col();add(wrapper,header);header=wrapper;}else header=col();
+        header.setPadding(dp(8),0,dp(8),dp(4));
         RadioGroup dirs=segments(new String[]{"Both","ARR","DEP"},new String[]{"plane","arrive","depart"},1010,direction);directions=dirs;dirs.setOnCheckedChangeListener((g,id)->{resetList();direction=id-1010;saveSettings();render();});add(header,dirs);
         LinearLayout actions=row();
         outlook=badge("Outlook","clock",arrivalColor,11);
@@ -200,7 +203,7 @@ public final class MainActivity extends Activity {
             public void onScroll(AbsListView l,int first,int count,int total){
                 if(first==0&&l.getChildCount()>0&&l.getChildAt(0).getTop()>=0)expanded=false;
                 boolean small=first>0&&!expanded;
-                summaryPanel.setVisibility(small?View.GONE:View.VISIBLE);
+                if(!smallScreen)summaryPanel.setVisibility(small?View.GONE:View.VISIBLE);
                 miniBar.setVisibility(small?View.VISIBLE:View.GONE);
             }
         });
@@ -521,24 +524,28 @@ public final class MainActivity extends Activity {
         inbox.setText(tr("Changes")+" · "+Journal.unread(this));
         String label=slotStart!=0?time(slotStart)+" → "+clock(slotEnd):!badgeFilter.isEmpty()?badgeFilter:preset!=null?tr(preset.optString(0)):query;
         clearBadge.setVisibility(label.isEmpty()?View.GONE:View.VISIBLE);clearBadge.setText(label);
-        workload.clear();
+        workload.clear();common.clear();
         pinned.setText((onlyPins?"★ ":"☆ ")+tr("Pinned"));
         groupButton.setText((grouped?"✓ ":"")+tr("Group by hour"));
         outlook.setEnabled(snapshot!=null);
         outlook.setText(tr("Outlook"));
         FlightLogic.Outlook plan=new FlightLogic.Outlook();
         ArrayList<Flight> visible=new ArrayList<>();if(snapshot==null||!snapshot.key.equals(w.key())){stats.show(null);arrStats.show(null);depStats.show(null);String[] labels={"total","done","cancel","divert"};for(int i=0;i<totals.length;i++)totals[i].setText("— "+tr(labels[i]));
-            int c=busy?arrivalColor:0xffd84a4a;styleBadge(sync,busy?"refresh":"warning",c);sync.setText(busy?tr("Syncing"):error.isEmpty()?tr("No data"):tr("Error"));listTitle.setText(tr("Flights"));adapter.update(visible);return;}
+            int c=busy?arrivalColor:0xffd84a4a;styleBadge(sync,busy?"refresh":"warning",c);sync.setText(busy?tr("Syncing"):error.isEmpty()?tr("No data"):tr("Error"));listTitle.setText(tr("Flights"));mini.setText(tr("Flights"));displayed=visible;adapter.update(visible);return;}
         FlightLogic.Counts counts=new FlightLogic.Counts(),arr=new FlightLogic.Counts(),dep=new FlightLogic.Counts();
         FlightLogic.Window one=handover?WatchJob.window(prefs,now,false):w,two=handover?WatchJob.window(prefs,now,true):null;
+        Map<Long,FlightLogic.Window> byLead=new HashMap<>();
         for(Flight f:snapshot.flights){
             boolean first=Board.includes(prefs,one,f),second=two!=null&&Board.includes(prefs,two,f);
             if(!first&&!second)continue;
+            if(first&&second)common.add(f.key);
             FlightLogic.Status s=f.status(now);counts.add(s.state);(f.arrival?arr:dep).add(s.state);
             if(shared&&!(first&&second)||!matches(f,now)||(direction==1&&!f.arrival)||(direction==2&&f.arrival)||
                (!match(f.airline,airline)&&!match(f.number,airline))||(!match(f.route,route)&&!match(f.city,route)&&!match(f.cityEn,route))||!match(f.number,flight))continue;
             workload.add(f);
-            if(f.actual==null)plan.add(new FlightLogic.Window(w.start,w.end,Board.lead(prefs,f)),now,f.arrival,f.scheduled,f.estimated,s.state,"Proceed to gate".equals(s.phase));
+            long offset=Board.lead(prefs,f);
+            if(!byLead.containsKey(offset))byLead.put(offset,new FlightLogic.Window(w.start,w.end,offset));
+            if(f.actual==null)plan.add(byLead.get(offset),now,f.arrival,f.scheduled,f.estimated,s.state,"Proceed to gate".equals(s.phase));
             if(slotStart!=0){if(Board.overlap(prefs,f,slotStart,slotEnd,now))visible.add(f);continue;}
             if(!badgeFilter.isEmpty()){
                 if(badgeFilter.equals(tr(f.arrival?"ARR":"DEP")+" · "+category(s.state)))visible.add(f);
@@ -603,6 +610,8 @@ public final class MainActivity extends Activity {
         forecast=b.toString();
     }
     private boolean handover,shared,touching,pendingRender,expanded;
+    private String touchedKey;
+    private final Set<String> common=new HashSet<>();
     private long slotStart,slotEnd;
     private JSONArray preset;
     private String query="";
@@ -654,23 +663,25 @@ public final class MainActivity extends Activity {
             d.dismiss();refresh();leads();
         }));
     }
-    private void history(String key){
+    private void history(String key){history(key,key!=null);}
+    private void history(String key,boolean all){
         LinearLayout box=col();
         JSONArray events=Journal.events(this);
         AlertDialog d=dialog(key==null?"Changes":"History",box);
+        if(key==null)add(box,command(all?"Unread":"History",v->{d.dismiss();history(null,!all);}));
         int found=0;
         if(Journal.unread(this)>0)add(box,command("Mark all read",v->{
-            Journal.read(this,key,-1);d.dismiss();render();history(key);
+            Journal.read(this,key,-1);d.dismiss();render();history(key,all);
         }));
         for(int i=events.length()-1;i>=0;i--){
             final int index=i;
             JSONArray e=events.optJSONArray(i);
-            if(key!=null&&!key.equals(e.optString(0)))continue;
+            if(!all&&e.optBoolean(5)||key!=null&&!key.equals(e.optString(0)))continue;
             found++;
             TextView title=text(e.optString(1)+" · "+time(e.optLong(2)),14,arrivalColor,true);pad(title,5);add(box,title);
             add(box,text(Journal.diff(e.optJSONArray(3),e.optJSONArray(4),7),14,fg,false));
             if(!e.optBoolean(5))add(box,command("Mark read",v->{
-                Journal.read(this,key,index);v.setVisibility(View.GONE);render();
+                Journal.read(this,key,index);d.dismiss();render();history(key,all);
             }));
         }
         if(found==0)add(box,text("No changes",15,muted,false));
@@ -732,7 +743,12 @@ public final class MainActivity extends Activity {
         RadioGroup dir=segments(new String[]{"Both","ARR","DEP"},null,1400,direction);add(box,dir);
         CheckBox late=check("Delayed only",false);add(box,late);
         add(box,text("Due within (min)",13,fg,true));EditText due=field(box,"min","0",true);
-        add(box,command("Find flights",v->{d.dismiss();query=q.getText().toString().trim();render();}));
+        add(box,command("Find flights",v->{
+            int n=number(due);if(n<0||n>1440){due.setError("0–1440");return;}
+            String value=q.getText().toString().trim();
+            d.dismiss();choose(new JSONArray().put(value.isEmpty()?"Filters":value).put(dir.getCheckedRadioButtonId()-1400).put(late.isChecked()).put(n).put(value));
+            query=value;
+        }));
         add(box,command("Save filter",v->{
             String label=name.getText().toString().trim();
             if(label.isEmpty()){name.setError(tr("Name"));return;}
@@ -788,10 +804,20 @@ public final class MainActivity extends Activity {
         @Override public boolean dispatchTouchEvent(MotionEvent e){
             int action=e.getActionMasked();
             if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
+                if(pendingRender){
+                    int pos=pointToPosition((int)e.getX(),(int)e.getY());
+                    View hit=getChildAt(pos-getFirstVisiblePosition());
+                    if(hit!=null&&hit.getTag() instanceof String)touchedKey=(String)hit.getTag();
+                }
                 touching=false;
                 if(pendingRender){pendingRender=false;post(MainActivity.this::render);}
             }
             if(action==MotionEvent.ACTION_DOWN){
+                if(getFirstVisiblePosition()==0){
+                    android.graphics.Rect bounds=new android.graphics.Rect();
+                    strip.getGlobalVisibleRect(bounds);
+                    if(bounds.contains((int)e.getRawX(),(int)e.getRawY())){tracking=false;return super.dispatchTouchEvent(e);}
+                }
                 touching=true;
                 x=e.getX();y=e.getY();atTop=!canScrollVertically(-1);tracking=true;
             }
@@ -818,11 +844,11 @@ public final class MainActivity extends Activity {
         final Map<String,Integer> sizes=new HashMap<>();
         void update(ArrayList<Flight> flights){
             String anchor=null;int top=0;
-            if(list.getFirstVisiblePosition()>0)for(int i=0;i<list.getChildCount();i++){
+            if(list.getFirstVisiblePosition()>0||touchedKey!=null)for(int i=0;i<list.getChildCount();i++){
                 View v=list.getChildAt(i);
-                if(v.getTag() instanceof String){anchor=(String)v.getTag();top=v.getTop();break;}
+                if(v.getTag() instanceof String&&(touchedKey==null||touchedKey.equals(v.getTag()))){anchor=(String)v.getTag();top=v.getTop();break;}
             }
-            rows.clear();sizes.clear();String last="";
+            touchedKey=null;rows.clear();sizes.clear();String last="";
             long now=System.currentTimeMillis();
             for(Flight f:flights){
                 String day=FlightLogic.fmt(order(f),"dd/MM");
@@ -866,6 +892,7 @@ public final class MainActivity extends Activity {
             directionBox.addView(directionText,new LinearLayout.LayoutParams(-2,-2));directionBox.setContentDescription((f.arrival?tr("Arrival")+" ":tr("Departure")+" ")+f.airline);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(dp(sizeFor(40,47,54)),-2);bp.rightMargin=dp(sizeFor(4,7,9));item.addView(directionBox,bp);
             LinearLayout left=col();TextView primary=text("",sizeFor(13,15,18),fg,true);SpannableStringBuilder line=new SpannableStringBuilder((pins.contains(f.key)?"★ ":"")+f.number+"  ");colored(line,f.route,dirColor);primary.setText(line);add(left,primary);
             TextView remark=badge(s.displayLabel(),statusIcon(s),s.color,11);remark.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-2,-2);rp.topMargin=dp(sizeFor(1,3,5));left.addView(remark,rp);
+            if(common.contains(f.key))add(left,text("Shared",11,arrivalColor,true));
             if(changed.containsKey(f.key))add(left,text("↻ "+changed.get(f.key),11,dark?0xffffcf71:0xff945000,true));
             weighted(item,left);
             boolean stack=getResources().getConfiguration().screenWidthDp/getResources().getConfiguration().fontScale<sizeFor(320,365,410);
