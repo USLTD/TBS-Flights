@@ -33,7 +33,7 @@ def fixture(arr,date):
     rows=[]
 
     for i,status in enumerate(['ON TIME','GATE CLOSED','BOARDING','COUNTER OPEN','FINAL CALL','CANCELLED']):
-        rows.append(dict(afskey=str(i),flightLeg='ARRIVAL' if arr else 'DEPARTURE',
+        rows.append(dict(afskey=date+str(i),flightLeg='ARRIVAL' if arr else 'DEPARTURE',
             airlineIata='G9',flightNumber=str(298+i),airlineName='Air Arabia',
             stad=date+' 21:20',etad=date+' 22:35',gate='102',
             path=dict(origin=dict(originIata='SHJ',originEn='SHARJAH'),destination=dict(destinationIata='SHJ',destinationEn='SHARJAH')),
@@ -153,12 +153,15 @@ with sync_playwright() as pw:
     page.click('#reset')
     page.click('#groups')
     page.locator('.hour').first.click()
-    assert page.locator('.flight').count()==0
+    assert page.locator('.flight').count()==4
     page.locator('.hour').first.click()
     page.click('#groups')
     page.click('#outlook')
     assert 'Published schedule' in page.locator('#infoText').inner_text()
-    page.click('#info button')
+    assert page.locator('#chart button:enabled').count()>0
+    page.locator('#chart button:enabled').first.click()
+    assert page.locator('.flight').count()==4
+    page.click('#reset')
     page.locator('.flight').first.click()
     assert 'Counted as' in page.locator('#details').inner_text()
     page.evaluate("Object.defineProperty(window,'Notification',{value:undefined,configurable:true})")
@@ -178,15 +181,21 @@ with sync_playwright() as pw:
     }""")
     page.click('#sync')
     page.wait_for_selector('.change')
-    assert 'Gate · Time · Status' in page.locator('.change').inner_text()
+    assert 'Gate 102 → 111' in page.locator('.change').inner_text()
     assert '111' in page.locator('#alerts').inner_text()
     page.click('#stars')
+    page.click('#inbox')
+    assert 'Gate 102 → 111' in page.locator('#extra').inner_text()
+    page.click('#mark')
+    page.click('#extra .bar button')
+    assert 'Changes · 0' in page.locator('#inbox').inner_text()
     page.fill('#query','G9301')
-    assert page.locator('#counts .pill').all_text_contents()==['+1','+0','+0']*2
+    assert page.locator('#counts .pill').all_text_contents()==['+1']*6
+    assert 'Matches 2' in page.locator('#matches').inner_text()
     page.fill('#query','')
     assert 'Remaining 2' in page.locator('#counts').inner_text()
     page.locator('.flight').first.click()
-    assert page.locator('.route b').all_text_contents()==['SHJ','TBS']
+    assert page.locator('.route b').all_text_contents()==['TBS','SHJ']
     page.click('#close')
     page.click('#direction button:last-child')
     assert page.locator('.flight').count()==4
@@ -229,7 +238,7 @@ with sync_playwright() as pw:
     assert page.evaluate('document.documentElement.scrollWidth<=320')
     page.click('#shift button:last-child')
     assert page.locator('.flight').count()==6
-    assert '17/12' in page.locator('.flight').first.inner_text()
+    assert 'Tomorrow' in page.locator('.day').first.inner_text()
     page.locator('.flight').first.click()
     assert page.locator('.route b').all_text_contents()==['TBS','SHJ']
     page.click('#close')

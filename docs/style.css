@@ -196,3 +196,18 @@ nav button,.quick button,.hour{min-height:var(--control)}
   #counts{grid-template-columns:1.7fr repeat(3,minmax(0,1fr))}
 }
 @media(max-height:530px){#sticky{position:static}}
+#mini,#jump{border-radius:8px;background:var(--blue);color:var(--paper);padding:8px;font-weight:bold}
+#mini{width:100%;white-space:nowrap;font-size:clamp(10px,3.2vw,15px)}
+#matches{font-weight:bold;color:var(--blue)}
+#jump{position:fixed;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:4;box-shadow:0 2px 8px #0004}
+.day{padding:6px 9px;background:var(--bg);color:var(--blue);font-size:13px;font-weight:700}
+.flight{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+#board{overflow-anchor:none;padding-bottom:54px}
+#extra .settings button,#rules,#events,#alarm,.event{background:var(--bg);border:1px solid var(--line);padding:9px;border-radius:8px;overflow-wrap:anywhere}
+.event div{padding:5px 0}
+#extra input,#extra select{max-width:58%;min-width:0}
+#chart .slot{display:grid;width:100%;grid-template-columns:auto 1fr 2em;gap:8px;align-items:center;padding:8px 0;font-size:13px}
+.slot span+span{background:var(--line);border-radius:3px}
+.slot i{display:block;height:15px;border-radius:3px;background:var(--blue)}
+#saved:empty{display:none}
+#sticky{position:sticky}

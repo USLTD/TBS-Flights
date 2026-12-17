@@ -23,7 +23,7 @@ export function period(now,next,startMin=590,endMin=660,minutes=120){
   return {start,end,from,to,lead,key:from+'_'+to};
 }
 export function included(f,w){
-  return f.arr?f.t>=w.start&&f.t<w.end:f.t-w.lead<w.end&&Math.max(f.t,f.est||0)>w.start;
+  return f.arr?f.t>=w.start&&f.t<w.end:activity(f,w)<w.end&&Math.max(f.t,f.est||0)>w.start;
 }
 export function state(remark,arr){
   const s=remark.trim().toUpperCase().replace(/\s+/g,' ');
@@ -87,7 +87,7 @@ export function outlook(rows,w,now){
   const edge=(at,d)=>edges.set(at,(edges.get(at)||0)+d);
   for(const f of rows){
     if(f.actual||!included(f,w)||!open(f))continue;
-    const eta=f.est||f.t,first=f.arr?eta:f.t-w.lead;
+    const eta=f.est||f.t,first=activity(f,w);
     const last=f.arr?eta+1800000:Math.max(eta,f.t);
     if(!f.arr&&['time','delay','other'].includes(f.state)&&first>now&&first>=w.start){
       for(let i=0;i<3;i++)if(first-now<=(i+1)*1800000)openings[i]++;
@@ -110,4 +110,31 @@ export function differences(old,f){
   if(old.t!==f.t||old.est!==f.est||old.actual!==f.actual)fields.push('Time');
   if(old.remark!==f.remark)fields.push('Status');
   return fields;
+}
+
+export function leadFor(f,w){
+  if(!w.rules)return w.lead;
+  return 60000*(w.rules['D:'+f.route.toUpperCase()]||w.rules['A:'+f.code.toUpperCase()]||w.defaultMin);
+}
+export function activity(f,w){return f.arr?f.est||f.t:f.t-leadFor(f,w)}
+export function spans(f,w,a,b){
+  const start=activity(f,w),end=f.arr?start+1800000:Math.max(f.t,f.est||0);
+  return open(f)&&!f.actual&&start<b&&end>a;
+}
+export function slots(rows,w,now){
+  const result=[],half=1800000,begin=Math.max(now,w.start);
+  for(let t=Math.floor(begin/half)*half;t<w.end;t+=half){
+    const start=Math.max(begin,t),end=Math.min(w.end,t+half);
+    result.push({start,end,rows:rows.filter(f=>spans(f,w,start,end))});
+  }
+  return result;
+}
+export function changes(old,f){
+  if(!old)return [];
+  return [['gate','Gate'],['t','Scheduled'],['est','Estimated'],['actual','Actual'],['remark','Status']]
+    .filter(([key])=>old[key]!==f[key]).map(([key,label])=>[label,old[key],f[key]]);
+}
+export function shouldAlert(fields,rule={},f){
+  return fields.some(([k])=>k==='Gate'?rule.gate!==false:k==='Status'?rule.status!==false:
+    rule.time!==false&&(!rule.delay||((f.actual||f.est||f.t)-f.t>=rule.delay*60000)));
 }
