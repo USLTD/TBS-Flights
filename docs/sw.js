@@ -1,6 +1,6 @@
 const prefix='tbs-flights-'+self.registration.scope;
-const shell=prefix+'-shell-9',logos=prefix+'-logos';
-const assets=['./','./index.html','./app.js','./lang.js','./install.js','./maskable.png','./data.js','./style.css','./icons.js','./manifest.webmanifest','./apple-touch-icon.png','./icon-192.png','./icon-512.png'];
+const shell=prefix+'-shell-10',logos=prefix+'-logos';
+const assets=['./','./index.html','./app.js','./lang.js','./install.js','./maskable.png','./data.js','./duty.js','./style.css','./icons.js','./manifest.webmanifest','./apple-touch-icon.png','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const cache=await caches.open(shell);
   await cache.addAll(assets.map(path=>new Request(path,{cache:'reload'})));

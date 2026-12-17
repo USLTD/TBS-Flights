@@ -85,6 +85,8 @@ export function unpack(body,leg,w){
     const file=(r.airlineImage||'').replace(/^https?:\/\/mobileapp\.tavitlab\.com\/airlines(-new)?\//i,'');
     const logo=/^[a-z0-9_-]{1,48}\.(gif|png)$/i.test(file)?file.slice(0,-4):/^[a-z0-9]{2}$/i.test(code)?code:'';
     return {arr,t,est:parse(r.etad),actual:parse(r.atad),num,city,cityKa:p?.[side+"Ka"]||"",route,logo,code,remark,state:state(remark,arr),
+      type:String(r.aircraftType||r.acType||''),reg:String(r.registration||r.tailNumber||''),
+      seats:Number.isInteger(+r.seatCount)&&+r.seatCount>0&&+r.seatCount<=1000?+r.seatCount:null,
       airline:r.airlineName||'',gate:r.gate||'',checkin:r.checkin||'',carousel:r.carousel||'',
       key:leg+'|'+(r.afskey||[num,t,route].join('|'))};
   });
@@ -107,7 +109,7 @@ export function outlook(rows,w,now){
   for(const f of rows){
     if(f.actual||!included(f,w)||!open(f))continue;
     const eta=f.est||f.t,first=activity(f,w);
-    const last=f.arr?eta+1800000:Math.max(eta,f.t);
+    const last=f.arr?eta+(w.arrival||30)*60000:Math.max(eta,f.t);
     if(!f.arr&&['time','delay','other'].includes(f.state)&&first>now&&first>=w.handling){
       for(let i=0;i<3;i++)if(first-now<=(i+1)*1800000)openings[i]++;
     }
@@ -137,7 +139,7 @@ export function leadFor(f,w){
 }
 export function activity(f,w){return f.arr?f.est||f.t:f.t-leadFor(f,w)}
 export function spans(f,w,a,b){
-  const start=activity(f,w),end=f.arr?start+1800000:Math.max(f.t,f.est||0);
+  const start=activity(f,w),end=f.arr?start+(w.arrival||30)*60000:Math.max(f.t,f.est||0);
   return open(f)&&!f.actual&&start<b&&end>a;
 }
 export function slots(rows,w,now){
@@ -154,6 +156,10 @@ export function changes(old,f){
     .filter(([key])=>old[key]!==f[key]).map(([key,label])=>[label,old[key],f[key]]);
 }
 export function shouldAlert(fields,rule={},f){
-  return fields.some(([k])=>k==='Gate'?rule.gate!==false:k==='Status'?rule.status!==false:
-    rule.time!==false&&(!rule.delay||((f.actual||f.est||f.t)-f.t>=rule.delay*60000)));
+  return fields.some(([k])=>{
+    if(k==='Gate')return rule.gate!==false;
+    if(k==='Status')return rule.status!==false;
+    const actual=k==='Actual',n=actual?rule.actualDelay??rule.delay:rule.delay;
+    return rule.time!==false&&(!n||((actual?f.actual:f.est)||f.t)-f.t>=n*60000);
+  });
 }

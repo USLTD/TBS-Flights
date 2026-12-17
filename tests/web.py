@@ -165,8 +165,24 @@ with sync_playwright() as pw:
     page.locator('.flight').first.click()
     assert 'Counted as' in page.locator('#details').inner_text()
     page.evaluate("Object.defineProperty(window,'Notification',{value:undefined,configurable:true})")
+    page.click('#annotateFlight')
+    page.fill('#note','Night <crew>')
+    page.fill('#seats','150')
+    page.click('#annotate')
+    assert 'Night <crew>' in page.locator('#details').inner_text()
+    assert '120 (80%)' in page.locator('#details').inner_text()
     page.click('#pin')
     page.click('#close')
+    page.click('#reports')
+    assert '120 (80%)' in page.locator('#extra').inner_text()
+    with page.expect_download() as csv:
+        page.click('#csv')
+    assert 'G9298' in csv.value.path().read_text()
+    with page.expect_download() as excel:
+        page.click('#excel')
+    import xml.etree.ElementTree as ET
+    ET.parse(excel.value.path())
+    page.click('#extra .bar button')
     page.click('#stars')
     assert page.locator('.flight').count()==1
     page.evaluate("""async () => {
@@ -298,7 +314,7 @@ with sync_playwright() as pw:
     page.click('#put')
     assert '18:50' in page.locator('.flight').first.inner_text()
     page.click('#extra .bar button')
-    page.locator('#prefs summary').last.click()
+    page.locator('#prefs summary').nth(1).click()
     page.uncheck('#showGate')
     page.click('#prefs .primary')
     assert '111' not in page.locator('.flight .end').first.inner_text()

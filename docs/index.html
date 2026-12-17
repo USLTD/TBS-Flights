@@ -39,7 +39,7 @@
 <div id="sticky"><button id="mini" hidden aria-label="Show counts"></button><div id="expanded"><div id="counts"></div><button id="metrics" aria-label="Count details"></button></div><small id="matches" hidden></small></div>
 <section>
 <div class="quick"><button id="outlook">Outlook</button><button id="stars">★</button><button id="groups">Group by hour</button></div>
-<div class="quick"><button id="handover">Two-duty timeline</button><button id="sort">Passenger activity</button><button id="inbox">Changes</button><button id="filters">Filters</button></div>
+<div class="quick"><button id="handover">Two-duty timeline</button><button id="sort">Passenger activity</button><button id="inbox">Changes</button><button id="filters">Filters</button><button id="reports">Report</button></div>
 <div id="saved" class="quick"></div>
 <button id="reset" hidden></button>
 <button id="alerts" role="status" hidden></button>
@@ -49,7 +49,7 @@
 <div id="pull" hidden>Release to refresh</div>
 <div id="notice" role="status"></div>
 <section id="board" aria-label="Flights"></section>
-</main>
+</main><article id="paper"></article>
 <button id="jump" hidden>Jump to now</button>
 <dialog id="extra"><div class="bar"><h2></h2><button aria-label="Close"><i data-icon="close"></i></button></div><div class="settings"></div></dialog>
 <dialog id="details"></dialog>
@@ -73,7 +73,23 @@
 </details>
 <label>Layout<select id="density"><option value="compact">Compact</option><option value="normal">Normal</option><option value="comfortable">Comfortable</option></select></label>
 <label>AMOLED black<input id="black" type="checkbox"></label>
-<label>Refresh every 2 minutes<input id="auto" type="checkbox"></label>
+<details><summary>Refresh and alerts</summary>
+<label>Auto refresh<input id="auto" type="checkbox"></label>
+<label>Refresh interval (min)<input id="refreshMin" type="number" min="1" max="60" required></label>
+<label>Quiet from<input id="muteFrom" type="time" required></label>
+<label>Quiet until<input id="muteTo" type="time" required></label>
+<small>Equal times disable quiet hours. Changes are still recorded.</small>
+<label>In-app sound<select id="tone"><option value="0">None</option><option value="440">440 Hz</option><option value="660">660 Hz</option><option value="880">880 Hz</option></select></label>
+</details>
+<details><summary>Settings and data</summary>
+<label>Arrival activity (min)<input id="arrival" type="number" min="1" max="240" required></label>
+<label>Assumed occupancy (%)<input id="load" type="number" min="1" max="100" required></label>
+<label>Read history retention (days, 0 keeps all)<input id="retention" type="number" min="0" max="3650" required></label>
+<button type="button" id="clearLog">Clear history</button>
+<button type="button" id="settingsOut">Export settings</button>
+<button type="button" id="settingsIn">Import settings</button>
+<input type="file" id="file" accept=".json,application/json" hidden>
+</details>
 <label>Summary only<input type="checkbox" id="summary"></label>
 <label>Airline name or code<input id="air" type="text"></label>
 <label>Airport or city<input id="city" type="text"></label>

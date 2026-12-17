@@ -221,3 +221,18 @@ nav button,.quick button,.hour{min-height:var(--control)}
 .settings input[type=date]{max-width:60%;font:inherit;padding:5px 0;color:inherit;background:var(--bg);border:0}
 #invalid{color:var(--red)}
 #roster{font-weight:600;background:var(--bg);color:var(--blue)}
+#paper{display:none}
+.summaryText{white-space:pre-line;line-height:1.6}
+#extra textarea,.settings details button{background:var(--bg);color:var(--ink);padding:8px;border:1px solid var(--line);border-radius:8px;max-width:100%}
+#extra .actions{display:flex;gap:5px}
+.settings input[type=number]{max-width:7em;min-height:32px}
+.fact b{overflow-wrap:anywhere;white-space:pre-wrap}
+@media print{
+  @page{size:landscape;margin:8mm}
+  body>*:not(#paper){display:none!important}
+  body{background:white;color:black;max-width:none}
+  #paper{display:block;font:10pt sans-serif}
+  #paper table{border-collapse:collapse;width:100%;font-size:8pt}
+  #paper tr:first-child{font-weight:bold}
+  #paper td{padding:3px;border:1px solid #888}
+}
