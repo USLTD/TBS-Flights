@@ -20,8 +20,14 @@ final class Board {
     static long eta(Flight f){return f.estimated==null?f.scheduled:f.estimated;}
     static long activity(SharedPreferences p,Flight f){return f.arrival?eta(f):f.scheduled-lead(p,f);}
     static boolean includes(SharedPreferences p,FlightLogic.Window w,Flight f){
-        return f.arrival?w.includesFlight(true,f.scheduled,f.estimated):
-            activity(p,f)<w.end&&Math.max(eta(f),f.scheduled)>w.start;
+        return w.includesFlight(f.arrival,f.scheduled,f.estimated,lead(p,f));
+    }
+    static FlightLogic.Roster roster(SharedPreferences p){
+        return new FlightLogic.Roster(p.getLong("anchor",FlightLogic.stamp("17.12.2026 00:00")),p.getInt("sector",1),
+                p.getLong("first",0),p.getLong("last",0),p.getInt("away",0));
+    }
+    static FlightLogic.Window duty(SharedPreferences p,long date){
+        return FlightLogic.forDate(date,p.getInt("startMin",590),p.getInt("lastMin",590),max(p));
     }
     static boolean overlap(SharedPreferences p,Flight f,long start,long end,long now){
         long t=activity(p,f);

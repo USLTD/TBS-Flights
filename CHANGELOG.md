@@ -1,3 +1,9 @@
+## 2.17.0
+
+- Show the sector on duty and the incoming sector at the daily 10:00 handover.
+- Open the duty calendar by tapping the date. Set your sector and temporary reassignment dates in Options.
+- Include check-in openings through 09:50 and count shared departures once in the two-duty timeline.
+
 ## 2.16.1
 
 - Show the scheduled flight clock with a direction icon below the activity time.

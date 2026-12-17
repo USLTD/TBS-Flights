@@ -5,18 +5,34 @@ public final class FlightLogicTest {
     static long t(String s){return FlightLogic.stamp(s);}
     static void window(String now,boolean next,String start,String end){FlightLogic.Window w=FlightLogic.window(t(now),next);eq(w.start,t(start));eq(w.end,t(end));eq(w.contains(w.start),true);eq(w.contains(w.end),false);}
     public static void main(String[] args){
-        window("07.12.2026 09:49",false,"07.12.2026 09:49","07.12.2026 11:00");
-        window("07.12.2026 09:50",false,"07.12.2026 09:50","08.12.2026 11:00");
-        window("07.12.2026 10:00",false,"07.12.2026 09:50","08.12.2026 11:00");
-        window("07.12.2026 09:49",true,"07.12.2026 09:50","08.12.2026 11:00");
-        window("07.12.2026 09:50",true,"08.12.2026 09:50","09.12.2026 11:00");
-        window("31.12.2026 23:59",true,"01.01.2027 09:50","02.01.2027 11:00");
+        window("07.12.2026 09:49",false,"06.12.2026 10:00","07.12.2026 10:00");
+        window("07.12.2026 09:50",false,"06.12.2026 10:00","07.12.2026 10:00");
+        window("07.12.2026 09:59",true,"07.12.2026 10:00","08.12.2026 10:00");
+        window("07.12.2026 10:00",false,"07.12.2026 10:00","08.12.2026 10:00");
+        window("07.12.2026 10:00",true,"08.12.2026 10:00","09.12.2026 10:00");
+        window("31.12.2026 23:59",true,"01.01.2027 10:00","02.01.2027 10:00");
+        long anchor=t("17.12.2026 00:00"),day=FlightLogic.DAY;
+        FlightLogic.Roster standard=new FlightLogic.Roster(anchor,1,0,0,0);
+        for(int i=-20;i<=20;i++)eq(standard.at(anchor+i*day),1+(i+20)%4);
+        eq(standard.next(anchor-day,4),anchor+3*day);
+        for(int omit=1;omit<=4;omit++){
+            FlightLogic.Roster summer=new FlightLogic.Roster(anchor,1,anchor+4*day,anchor+33*day,omit);
+            int prev=4;
+            for(int n=4;n<=33;n++){
+                int sec=summer.at(anchor+n*day);
+                eq(sec!=omit,true);eq(sec!=prev,true);
+                if(n>=7)eq(summer.at(anchor+(n-3)*day),sec);
+                prev=sec;
+            }
+            eq(summer.at(anchor+34*day),1+prev%4);
+            eq(summer.next(anchor+3*day,omit)>=anchor+34*day,true);
+        }
         eq(FlightLogic.stamp("30.02.2026 10:00"),null);eq(FlightLogic.stamp("07.12.2026 24:00"),null);eq(FlightLogic.stamp("07.12.2026 10:00:60"),null);eq(FlightLogic.stamp("07.12.2026 10:00:01"),t("07.12.2026 10:00")+1000L);
         FlightLogic.Window night=FlightLogic.window(t("07.12.2026 18:00"),false,1080,360);
-        eq(night.end,t("08.12.2026 06:00"));
+        eq(night.lastOpening,t("08.12.2026 06:01"));
         eq(night.includesFlight(false,t("08.12.2026 07:59"),null),true);
-        eq(night.includesFlight(false,t("08.12.2026 08:00"),null),false);
-        eq(FlightLogic.window(t("07.12.2026 10:00"),false,1080,360).start,t("07.12.2026 18:00"));
+        eq(night.includesFlight(false,t("08.12.2026 08:00"),null),true);
+        eq(FlightLogic.window(t("07.12.2026 10:00"),false,1080,360).handling,t("07.12.2026 18:00"));
         eq(FlightLogic.window(t("07.12.2026 10:00"),false,590,1380).to,"2026-12-09");
         FlightLogic.Counts arr=new FlightLogic.Counts(),dep=new FlightLogic.Counts();
         arr.add(FlightLogic.State.BOARDING);
@@ -28,8 +44,8 @@ public final class FlightLogicTest {
         long base=t("16.12.2026 10:00"),m=60000;
         FlightLogic.Window custom=FlightLogic.window(base,false,590,1350,180);
         eq(custom.to,"2026-12-18");
-        eq(custom.includesFlight(false,custom.end+180*m,null),false);
-        eq(custom.includesFlight(false,custom.end+179*m,null),true);
+        eq(custom.includesFlight(false,custom.lastOpening+180*m,null),false);
+        eq(custom.includesFlight(false,custom.lastOpening+179*m,null),true);
         FlightLogic.Outlook outlook=new FlightLogic.Outlook();
         outlook.add(custom,base,false,base+210*m,null,FlightLogic.State.REMAINING);
         outlook.add(custom,base,false,base+240*m,null,FlightLogic.State.REMAINING);
@@ -51,35 +67,27 @@ public final class FlightLogicTest {
         FlightLogic.Counts checkinOnly=new FlightLogic.Counts();checkinOnly.add(FlightLogic.status("COUNTER OPEN",false,scheduled,null,null,now).state);
         eq(checkinOnly.remaining,0);eq(checkinOnly.counterOpen,1);eq(checkinOnly.open(),1);eq(checkinOnly.total(),0);
         c.add(FlightLogic.status(" counter open ",false,scheduled,null,null,now).state);eq(c.counterOpen,2);eq(c.remaining,1);eq(c.total(),4);eq(c.open(),6);
-        FlightLogic.Window cutoff=FlightLogic.window(t("07.12.2026 10:00"),false);eq(cutoff.contains(t("08.12.2026 10:59:59")),true);eq(cutoff.contains(t("08.12.2026 11:00")),false);eq(cutoff.contains(t("08.12.2026 11:30")),false);
-        // ARR membership is unchanged except shift start; departure membership uses
-        // the full passenger-handling interval, including check-in before 11.
-        eq(cutoff.includesFlight(true,t("07.12.2026 09:49:59"),null),false);
-        eq(cutoff.includesFlight(true,t("07.12.2026 09:50"),null),true);
-        eq(cutoff.includesFlight(true,t("08.12.2026 10:59:59"),null),true);
-        eq(cutoff.includesFlight(true,t("08.12.2026 11:00"),null),false);
-        eq(cutoff.includesFlight(true,t("08.12.2026 12:30"),null),false);
+        FlightLogic.Window cutoff=FlightLogic.window(t("07.12.2026 10:00"),false);
+        FlightLogic.Window next=FlightLogic.window(t("07.12.2026 10:00"),true);
+        eq(cutoff.includesFlight(true,t("07.12.2026 09:59:59"),null),false);
+        eq(cutoff.includesFlight(true,t("07.12.2026 10:00"),null),true);
+        eq(cutoff.includesFlight(true,t("08.12.2026 09:59:59"),null),true);
+        eq(cutoff.includesFlight(true,t("08.12.2026 10:00"),null),false);
         eq(cutoff.includesFlight(false,t("07.12.2026 09:50"),null),false);
         eq(cutoff.includesFlight(false,t("07.12.2026 09:50:01"),null),true);
-        eq(cutoff.includesFlight(false,t("07.12.2026 10:15"),null),true);
-        eq(cutoff.includesFlight(false,t("07.12.2026 11:45"),null),true);
-        eq(cutoff.includesFlight(false,t("08.12.2026 11:00"),null),true);
-        eq(cutoff.includesFlight(false,t("08.12.2026 12:30"),null),true);
-        eq(cutoff.includesFlight(false,t("08.12.2026 12:59:59"),null),true);
-        eq(cutoff.includesFlight(false,t("08.12.2026 13:00"),null),false);
-        eq(cutoff.includesFlight(false,t("08.12.2026 13:01"),null),false);
         eq(cutoff.includesFlight(false,t("07.12.2026 09:30"),t("07.12.2026 10:15")),true);
         eq(cutoff.includesFlight(false,t("07.12.2026 09:30"),t("07.12.2026 09:50")),false);
-        eq(cutoff.includesFlight(false,t("08.12.2026 12:30"),t("08.12.2026 15:30")),true);
-        eq(cutoff.includesFlight(false,t("08.12.2026 13:00"),t("08.12.2026 15:30")),false);
         eq(cutoff.from,"2026-12-07");eq(cutoff.to,"2026-12-08");
-        FlightLogic.Window early=FlightLogic.window(t("07.12.2026 09:49"),false);
-        eq(early.includesFlight(false,t("07.12.2026 12:59"),null),true);
-        eq(early.includesFlight(false,t("07.12.2026 13:00"),null),false);
-        FlightLogic.Window next=FlightLogic.window(t("07.12.2026 10:00"),true);
-        eq(next.includesFlight(false,t("09.12.2026 12:59"),null),true);
-        eq(next.includesFlight(false,t("09.12.2026 13:00"),null),false);
-        // Both shifts may encounter passengers from the same departure.
+        for(int lead:new int[]{15,90,120,180,360}){
+            long flight=t("08.12.2026 09:50")+lead*m;
+            eq(cutoff.includesFlight(false,flight,null,lead*m),true);
+            eq(cutoff.includesFlight(false,flight+59000,null,lead*m),true);
+            eq(cutoff.includesFlight(false,flight+m,null,lead*m),false);
+            eq(next.includesFlight(false,flight,null,lead*m),true);
+            eq(next.includesFlight(false,flight+m,null,lead*m),true);
+        }
+        eq(cutoff.includesFlight(false,t("08.12.2026 11:50"),t("08.12.2026 15:30")),true);
+        eq(cutoff.includesFlight(false,t("08.12.2026 11:51"),t("08.12.2026 15:30")),false);
         eq(cutoff.includesFlight(false,t("08.12.2026 11:30"),null),true);
         eq(next.includesFlight(false,t("08.12.2026 11:30"),null),true);
         for(FlightLogic.State state:FlightLogic.State.values()){

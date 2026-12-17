@@ -14,7 +14,7 @@ public final class WatchJob extends JobService {
     private Thread worker;
 
     static FlightLogic.Window window(SharedPreferences p,long now,boolean next){
-        return FlightLogic.window(now,next,p.getInt("startMin",590),p.getInt("endMin",660),Board.max(p));
+        return Board.duty(p,FlightLogic.dutyDate(now)+(next?FlightLogic.DAY:0));
     }
     static void schedule(Context c){
         JobScheduler scheduler=(JobScheduler)c.getSystemService(JOB_SCHEDULER_SERVICE);

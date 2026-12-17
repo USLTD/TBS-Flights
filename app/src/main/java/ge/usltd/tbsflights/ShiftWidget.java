@@ -26,7 +26,7 @@ public final class ShiftWidget extends AppWidgetProvider {
         Ui.ka=p.getBoolean("ka","ka".equals(Locale.getDefault().getLanguage()));
         int layout=c.getResources().getIdentifier("shift_widget","layout",c.getPackageName());
         RemoteViews v=new RemoteViews(c.getPackageName(),layout);
-        v.setTextViewText(id(c,"widget_title"),"TBS · "+tr("Current shift"));
+        v.setTextViewText(id(c,"widget_title"),"TBS · "+tr("On duty")+" · "+tr("Sector")+" "+Board.roster(p).at(w.date));
         if(data!=null&&w.key().equals(data.key)){
             int a=0,d=0;
             for(Flight f:data.flights)if(Board.includes(p,w,f)&&f.status(now).state==FlightLogic.State.REMAINING){

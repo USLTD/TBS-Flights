@@ -64,14 +64,14 @@ def probe(label,url,leg,xml=None):
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--range',action='store_true',help='compatibility flag; date-range test is now default')
-    ap.add_argument('--next',action='store_true',help='test next shift instead of current shift')
+    ap.add_argument('--next',action='store_true',help='test incoming duty instead of the sector on duty')
     ap.add_argument('--from',dest='start',type=dt.date.fromisoformat)
     ap.add_argument('--to',dest='end',type=dt.date.fromisoformat)
     args=ap.parse_args()
     now=dt.datetime.now(TZ); today=now.date()
-    started=now.time()>=dt.time(9,50)
-    start=today+dt.timedelta(days=int(args.next and started))
-    end=start+dt.timedelta(days=int(args.next or started))
+    started=now.time()>=dt.time(10,0)
+    start=today+dt.timedelta(days=int(args.next)-int(not started))
+    end=start+dt.timedelta(days=1)
     if args.start is not None or args.end is not None:
         if args.start is None or args.end is None:ap.error('--from and --to must be supplied together')
         start,end=args.start,args.end
