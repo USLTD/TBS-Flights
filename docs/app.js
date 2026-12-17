@@ -16,20 +16,30 @@ function status(f,stale){
   const saved=f.remark&&open(f)&&(stale||past);
   return pill((saved?tr('Saved')+' · ':'')+label,glyph[f.state],saved?'saved-status':f.state);
 }
-const localTime=(t,reference)=>date(t)===date(reference)?clock(t):stamp(t);
-const dayLabel=t=>date(t)===date(Date.now())?tr('Today'):date(t)===date(Date.now()+DAY)?tr('Tomorrow'):'';
+const localTime=(t,reference)=>iso(t)===iso(reference)?clock(t):stamp(t);
+const dayLabel=t=>iso(t)===iso(Date.now())?tr('Today'):iso(t)===iso(Date.now()+DAY)?tr('Tomorrow'):'';
 const dir=f=>f.arr?'ARR':'DEP';
-const mark=f=>f.logo?'<img loading="lazy" referrerpolicy="no-referrer" alt="" src="https://mobileapp.tavitlab.com/airlines-new/'+esc(f.logo)+'.png">':icon('plane');
-document.addEventListener('error',e=>{if(e.target instanceof HTMLImageElement)e.target.outerHTML=icon('plane')},true);
+// Keep a visible fallback throughout a slow load, a failed logo or a cold offline start.
+const mark=f=>'<span class="airline-mark">'+icon('plane')+(f.logo?'<img loading="lazy" referrerpolicy="no-referrer" alt="" src="https://mobileapp.tavitlab.com/airlines-new/'+esc(f.logo)+'.png">':'')+'</span>';
+document.addEventListener('load',e=>{
+  if(e.target instanceof HTMLImageElement&&e.target.closest('.airline-mark')){
+    e.target.parentElement.classList.add('loaded');
+    if(e.target.closest('#logo'))$('logo').disabled=false;
+  }
+},true);
+document.addEventListener('error',e=>{
+  if(e.target instanceof HTMLImageElement&&e.target.closest('.airline-mark'))e.target.remove();
+},true);
 let writable=true;
 function read(k,fallback){try{return JSON.parse(localStorage.getItem('tbs.v1.'+k))??fallback}catch{return fallback}}
 function save(k,v){try{localStorage.setItem('tbs.v1.'+k,JSON.stringify(v))}catch{writable=false}}
 const prefs={showGate:true,showEta:true,showCheck:false,showBags:false,lead:120,density:"normal",black:false,groups:false,arrival:30,muteFrom:0,muteTo:0,refreshMin:2,retention:0,tone:0,load:80,startMin:590,lastMin:590,shift:0,direction:0,all:false,auto:true,summary:false,air:'',city:'',flight:'',...read('settings',{})};
 let snapshots=read('schedules',[]),error='',busy=false,controller,shown=[],requested='',lastTry=0;
 const journal=read('journal',[]),rules=read('leads',{}),alertsFor=read('alerts',{}),saved=read('filters',[]);
+let displayedFlight=null;
 let handover=false,shared=false,preset=null,bar=null,bars=[],activitySort=prefs.activitySort!==false;
 const orderTime=f=>activitySort?activity(f,{rules,defaultMin:prefs.lead}):f.t;
-const heading=t=>[dayLabel(t),date(t)].filter(Boolean).join(' · ');
+const heading=t=>[dayLabel(t),date(t,iso(t).slice(0,4)!==iso(Date.now()).slice(0,4))].filter(Boolean).join(' · ');
 // An incoming selection becomes the on-duty view at exchange. A calendar
 // selection stays on the requested date even when that date has passed.
 const rota=read('roster',{anchor:'2026-12-17',sector:1,mine:4,away:0,first:'',last:''});
@@ -390,7 +400,8 @@ function forecast(rows,all,w){
     lines.push(tr(arr?'ARR':'DEP')+' · '+(list.length?stamp(list[0].t)+' → '+stamp(list[list.length-1].t):'—'));
   }
   plan=lines.join(String.fromCharCode(10));
-  $('outlook').textContent=tr('Outlook')+' · '+openings.join('/');
+  $('outlook').innerHTML='<span>'+tr('Outlook')+'</span><span>'+openings.join(' / ')+'</span>';
+  $('outlook').setAttribute('aria-label',tr('Outlook')+' · '+tr('Counter openings within')+' '+openings.map((n,i)=>((i+1)*30)+' '+tr('min')+' · '+n).join(', '));
 }
 function summary(rows){
   function group(title,which,cls){
@@ -424,8 +435,9 @@ function render(){
   if(touched){moving=true;return}
   const keep=anchor();
   const w=windowNow(),s=cached(w),offline=!navigator.onLine;
-  $('period').textContent=stamp(w.start)+' → '+stamp(w.end);
-  $('sync').disabled=busy;
+  $('period').innerHTML='<span>'+stamp(w.start)+'</span> → <span>'+stamp(w.end)+'</span>';
+  $('sync').disabled=busy||offline;
+  $('sync').classList.toggle('loading',busy);
   const stale=staleData(s);
   $('stamp').className=stale?'warn':'ok';
   $('stamp').textContent=(offline?tr('Offline'):busy?tr('Syncing'):error?tr('Retry'):!s?tr('Retry'):stale?tr('Saved'):'✓')+(s?' '+localTime(s.at,Date.now()):'');
@@ -440,9 +452,10 @@ function render(){
   summary(full?.length?full:null);tools(w,full);
   document.documentElement.dataset.density=prefs.density;
   document.documentElement.classList.toggle('black',prefs.black);
+  document.querySelector('meta[name=theme-color]').content=prefs.black?'#000000':'#143854';
   forecast(rows||[],s?.rows||[],w);
   $('outlook').disabled=!full?.length;
-  if(!full?.length)$('outlook').textContent=tr('Outlook');
+  if(!full?.length){$('outlook').textContent=tr('Outlook');$('outlook').removeAttribute('aria-label')}
   $('groups').setAttribute('aria-pressed',prefs.groups);
   $('stars').textContent='★ '+tr('Pinned');
   $('stars').setAttribute('aria-pressed',onlyPins);
@@ -471,8 +484,23 @@ function render(){
     return prefix+day+title+(closed?'':row(f,i,w,stale));
   }).join('')+(w.two&&!shown.some(side)?marker(w.two):'');
   sticky();restore(keep);
+  // Keep the open route panel in sync. Never replace a nested note editor.
+  if(displayedFlight&&$('details').open&&!extra.open&&s){
+    const latest=s.rows.find(row=>row.key===displayedFlight.key);
+    if(latest&&latest!==displayedFlight){
+      const scroll=$('details').scrollTop,focus=document.activeElement?.id;
+      const zoom=$('logo')?.classList.contains('zoom');
+      details(latest);
+      if(zoom){$('logo').classList.add('zoom');$('logo').setAttribute('aria-pressed','true')}
+      if(focus)$(focus)?.focus({preventScroll:true});
+      $('details').scrollTop=scroll;
+    }else if(latest){
+      const badge=$('details').querySelector('.line .pill');
+      if(badge)badge.outerHTML=status(latest,stale);
+    }
+  }
   $('notice').textContent=!s?(offline?tr('No schedule saved for this duty'):error?tr('Refresh failed')+' · '+tr('Check your connection and try again.'): tr('Loading flights…')):
-    (stale?tr('Times keep updating. Status and gate are from the last sync.')+' ':'')+(prefs.summary&&!badge&&!onlyPins&&!bar&&!preset&&!$('query').value?tr('Summary only'):shown.length?shown.length+' '+tr('flights'):full.length?tr('No matching flights'):tr('No published flights for this duty'))+
+    (stale?tr('Times keep updating. Status and gate are from the last sync.')+'\n':'')+(prefs.summary&&!badge&&!onlyPins&&!bar&&!preset&&!$('query').value?tr('Summary only'):shown.length?shown.length+' '+tr('flights'):full.length?tr('No matching flights'):tr('No published flights for this duty'))+
     (error&&!offline?' · '+tr('Refresh failed'):'')+(writable?'':' · '+tr('Storage unavailable'));
 }
 function remember(w,rows){
@@ -486,7 +514,7 @@ function remember(w,rows){
     f.delta=changes(old,f);
     if(f.delta.length)journal.unshift({key:f.key,num:f.num,at:Date.now(),fields:f.delta,read:false});
     if(!quiet(prefs,Date.now())&&f.delta.length&&pins.has(f.key)&&shouldAlert(f.delta,alertsFor[f.key],f)){
-      const message=f.num+' · '+desc(f.delta.filter(field=>shouldAlert([field],alertsFor[f.key],f)));
+      const message=f.num+' · '+tr(dir(f))+' · '+desc(f.delta.filter(field=>shouldAlert([field],alertsFor[f.key],f)));
       alerts.push(message);
       if(window.Notification?.permission==='granted'&&navigator.serviceWorker){
         navigator.serviceWorker.ready.then(r=>r.showNotification('TBS Flights',{body:message,tag:f.key,icon:'./icon-192.png'})).catch(()=>{});
@@ -526,14 +554,16 @@ async function refresh(){
   }catch(e){if(controller===ac)error=ac.signal.aborted?'Timed out':e.message}
   finally{clearTimeout(timer);if(controller===ac){busy=false;render()}}
 }
+$('details').onclose=()=>{if(!$('details').open)displayedFlight=null};
 function details(f){
+  displayedFlight=f;
   const airport=(code,city)=>'<div><b>'+esc(code||'—')+'</b><small>'+flag(code)+' '+esc(city)+'</small></div>';
   const tbs=airport('TBS',tr('Tbilisi')),other=airport(f.route,city(f));
   const time=(label,t)=>'<div>'+label+'<b>'+clock(t)+'</b>'+(date(t)!==date(f.t)?date(t):'')+'</div>';
   const fact=(key,v)=>v?'<div class="line fact"><span>'+key+'</span><b>'+esc(v)+'</b></div>':'';
   const ref=f.actual||f.est,delta=ref?Math.trunc((ref-f.t)/60000):0;
   const d=$('details'),snap=cached(windowNow());
-  d.innerHTML='<div class="hero"><div class="brand"><button id="logo" aria-label="'+tr("Expand airline logo")+'">'+mark(f)+'</button><div><strong>'+esc(f.num)+'</strong><small>'+esc(f.airline)+'</small></div><button id="close" aria-label="'+tr("Close")+'">'+icon('close')+'</button></div>'+
+  d.innerHTML='<div class="hero"><div class="brand"><button id="logo" disabled aria-label="'+tr("Expand airline logo")+'">'+mark(f)+'</button><div><strong>'+esc(f.num)+'</strong><small>'+esc(f.airline)+'</small></div><button id="close" aria-label="'+tr("Close")+'">'+icon('close')+'</button></div>'+
     '<div class="route">'+(f.arr?other:tbs)+'<span></span>'+icon('plane')+'<span></span>'+(f.arr?tbs:other)+'</div></div>'+
     '<div class="settings"><div class="line"><b>'+date(f.t)+(f.arr?' · '+tr('Arrival'):' · '+tr('Departure'))+'</b>'+status(f,staleData(snap))+'</div>'+
     (snap?'<small class="lastReport">'+tr('Last sync')+' · '+stamp(snap.at)+' · '+tr('Tbilisi time')+'</small>':'')+'<div class="times">'+time(tr('Scheduled'),f.t)+(ref?time(f.actual?tr('Actual'):tr('Estimated'),ref):'')+'</div>'+
@@ -545,7 +575,7 @@ function details(f){
   const state=category[f.state]||'Remaining';
   const count=(['counter','boarding','call'].includes(f.state)?tr('Separate')+' · ':'')+tr(state);
   d.querySelector('.settings').insertAdjacentHTML('beforeend',fact(tr('Counted as'),count)+
-    (f.arr?fact(tr('Scheduled arrival'),stamp(f.t)):fact(tr('Passenger window'),stamp(activity(f,windowNow()))+' → '+stamp(Math.max(f.t,f.est||0))))+
+    (f.arr?fact(tr('Scheduled arrival'),stamp(f.t)):fact(tr('Passenger window'),stamp(activity(f,windowNow()))+' → '+localTime(Math.max(f.t,f.est||0),activity(f,windowNow()))))+
     '<div class="flight-actions"><button class="primary" id="pin"></button>'+button('events','History')+button('alarm','Alerts')+'</div><div class="permission" id="pinState" role="status"></div>');
   const local=notes[f.key]||{},n=local.seats||f.seats;
   d.querySelector('.settings').insertAdjacentHTML('beforeend',fact(tr('Aircraft type'),local.type||f.type)+fact(tr('Registration'),local.reg||f.reg)+fact(tr('Seats'),n)+
@@ -559,7 +589,8 @@ function details(f){
   pin.onclick=()=>{togglePin(f);labelPin();render()};
   $('close').onclick=()=>d.close();
   $('logo').onclick=e=>e.currentTarget.setAttribute('aria-pressed',e.currentTarget.classList.toggle('zoom'));
-  d.showModal();d.scrollTop=0;
+  if(!d.open)d.showModal();
+  d.scrollTop=0;
 }
 function permissionView(){
   const supported=window.isSecureContext&&window.Notification&&navigator.serviceWorker&&
@@ -633,6 +664,7 @@ $('scope').onclick=()=>{onlyPins=false;badge="";prefs.all=!prefs.all;change()};
 $('sync').onclick=refresh;
 $('query').oninput=render;
 $('stamp').onclick=()=>{
+  if(error&&navigator.onLine&&!busy){refresh();return}
   $('infoTitle').textContent=tr('Flight data');
   $('chart').innerHTML='';const s=cached(windowNow());
   $('infoText').textContent=(s?tr('Last sync')+' '+stamp(s.at)+' · '+tr('Tbilisi time')+'. ':tr('No saved data.')+' ')+(error?tr('Refresh failed'):'')+(navigator.onLine?'':' '+tr('Offline')+'.')+(s&&staleData(s)?' '+tr('Times keep updating. Status and gate are from the last sync.'):'');

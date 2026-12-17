@@ -4,6 +4,18 @@ from playwright.sync_api import sync_playwright
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*args): pass
+    upgrade=False
+    def do_GET(self):
+        if self.path=='/docs/sw.js' and Handler.upgrade:
+            data=shell.replace('-shell-','-shell-test-').encode()
+            self.send_response(200)
+            self.send_header('Content-Type','application/javascript')
+            self.send_header('Cache-Control','no-store')
+            self.send_header('Content-Length',str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        super().do_GET()
 
 from pathlib import Path
 import json, struct, re
@@ -136,10 +148,14 @@ with sync_playwright() as pw:
     page.click('#checkApp')
     page.wait_for_function("document.querySelector('#appState').textContent==='Up to date'")
     page.click('#prefs .primary')
-    page.evaluate("navigator.serviceWorker.dispatchEvent(new Event('controllerchange'))")
-    assert page.is_visible('#upgrade')
+    # Supply a real replacement worker and wait until its new cache is active.
+    Handler.upgrade=True
     page.click('#options')
-    assert page.locator('#checkApp').inner_text()=='Reload'
+    page.click('#checkApp')
+    page.wait_for_function("!document.querySelector('#upgrade').hidden")
+    page.wait_for_function("document.querySelector('#checkApp').textContent==='Reload'")
+    assert page.evaluate("async()=> (await caches.keys()).some(k=>k.includes('-shell-test-'))")
+    capture(page,'upgrade')
     page.click('#prefs .primary')
     page.evaluate("window.dispatchEvent(new Event('appinstalled'))")
     assert page.is_hidden('#install')
@@ -245,7 +261,11 @@ with sync_playwright() as pw:
             return new Response(JSON.stringify(body));
         }
     }""")
-    page.click('#sync')
+    page.locator('.flight').first.click()
+    assert '102' in page.locator('#details').inner_text()
+    page.evaluate("document.querySelector('#sync').click()")
+    page.wait_for_function("document.querySelector('#details').textContent.includes('111')")
+    page.click('#close')
     page.wait_for_selector('.change')
     assert 'Gate 102 → 111' in page.locator('.change').inner_text()
     assert '111' in page.locator('#alerts').inner_text()
@@ -302,6 +322,8 @@ with sync_playwright() as pw:
     page.wait_for_selector('.flight')
     assert page.locator('.flight').count()==6
     page.set_viewport_size({'width':320,'height':660})
+    assert page.locator('.flight').first.bounding_box()['y']<600
+    assert page.locator('.airline-mark svg').first.count()==1
     assert page.evaluate('document.documentElement.scrollWidth<=320')
     assert page.evaluate("""async()=>{
       const {config,validate,quiet,spreadsheet}=await import('./duty.js');

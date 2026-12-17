@@ -1,4 +1,9 @@
 const words={
+  "Latest stable version": "ბოლო სტაბილური ვერსია",
+  "No newer release": "უფრო ახალი ვერსია არ არის",
+  "Show previous versions": "წინა ვერსიების ჩვენება",
+  "Show latest changes": "ბოლო ცვლილებების ჩვენება",
+  "View on GitHub": "GitHub-ზე ნახვა",
   "By hour": "საათებად",
   "2 duties": "2 მორიგეობა",
   "1 duty": "1 მორიგეობა",

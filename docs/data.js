@@ -10,6 +10,7 @@ export function parse(s){
   const m=/^(\d\d)\.(\d\d)\.(\d{4}) (\d\d):(\d\d)(?::(\d\d))?$/.exec(s?.trim()||'');
   if(!m)return null;
   const [,d,mo,y,h,min,sec]=m,t=Date.UTC(+y,mo-1,+d,+h,+min,+(sec||0))-offset;
+  if(+sec>59)return null;
   return date(t,true)+' '+clock(t)===m[0].slice(0,16)?t:null;
 }
 export const DAY=day,exchange=10*hour;
@@ -54,7 +55,7 @@ export function state(remark,arr){
   if(s==='DIVERTED')return 'divert';
   if(arr?s==='LANDED':['DEPARTED','TAKEN OFF'].includes(s))return 'done';
   if(s==='GO TO GATE')return 'gate';
-  if(s.endsWith('DELAYED'))return 'delay';
+  if(s==='DELAYED'||/^[0-9]+:[0-5][0-9] HRS? DELAYED$/.test(s))return 'delay';
   return s==='ON TIME'?'time':'other';
 }
 export const open=f=>!['done','cancel','divert','closed'].includes(f.state);

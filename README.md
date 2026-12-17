@@ -107,11 +107,21 @@ Flight details decode a larger airline image from the cached original (up to 204
 
 The Route dialog shows origin and destination in travel order. All times refer to Tbilisi. The displayed offset uses actual time when present, otherwise estimated time, compared with schedule.
 
+## Reading the board offline
+
+Both apps recalculate the visible board every 30 seconds and on return to the foreground. The clock uses Tbilisi time. **In 2h 5m** means time until the estimated arrival or departure (scheduled time if there is no estimate). **Past 5m** means that time passed five minutes ago. A departure’s counter icon marks the estimated opening, calculated from the scheduled departure and its check-in rule.
+
+Tap the sync time for the last successful observation. **Saved** identifies a cached active remark on an offline or stale board, or after the expected time has passed. The apps continue to update countdowns, local workload estimates and duty selection. They never infer boarding, a closed gate, a landing or a departure from elapsed time. The last TAV status still determines the counts. A later successful sync compares observations and can trigger alerts. Changes that happen and revert between observations cannot be reconstructed.
+
+Open both duties online before disconnecting. On the PWA, **Options → Offline access** can save both at once. A missing schedule is shown as unavailable. In **Options → Refresh and alerts**, review notification access. Android also checks the flight alert channel, and requests permission when you first pin. Denying notifications preserves pins and history. The PWA needs an open app and a connection to observe new changes.
+
 ## In-app updates
 
-Open the toolbar download icon to refresh release information, read release notes and choose a channel. The app checks at startup with a 24-hour metadata cache. Prerelease APKs initially include development builds. Stable and Termux builds start on the stable channel. Channel selection persists. A new version triggers an in-app alert once per version. A gold icon remains until updated. Each new signed GitHub release includes latest.json with the version, tag, prerelease flag, APK URL, name, byte size, SHA-256 and commit.
+In the PWA, use **Options → Check for updates**. Reload when the new app files are ready.
 
-Download checks the release checksum against the GitHub asset digest when present, verifies the downloaded bytes, then checks the Android package name, version and signing certificate. Install repeats verification and opens Android's installer. If asked, allow installs from this app and return to Install. The private copy survives cancellation, permission failure and restarts. Switching channels or discovering a different current package replaces the cached selection. When offline the last known release is used. A different signing key cannot update an existing install.
+On Android, use the toolbar download icon to refresh release information, read release notes and choose a channel. The app checks at startup with a 24-hour metadata cache. Prerelease APKs initially include development builds. Stable and Termux builds start on the stable channel. Channel selection persists. A new version triggers an in-app alert once per version. A gold icon remains until updated. Each new signed GitHub release includes latest.json with the version, tag, prerelease flag, APK URL, name, byte size, SHA-256 and commit.
+
+Download checks the release checksum against the GitHub asset digest when present, verifies the downloaded bytes, then checks the Android package name, version and signing certificate. Install repeats verification and opens Android's installer. If asked, allow installs from this app and return to Install. The private copy survives cancellation, permission failure and restarts. Each release channel keeps its current verified APK until a newer package replaces it or the installed version catches up. When offline the last known release is used. A different signing key cannot update an existing install.
 
 Edit CHANGELOG.md before publishing. The native viewer supports headings, bullets, bold, inline code and GitHub links. Main builds stamp the dev run number into versionName so successive prereleases can update each other. Keep increasing versionCode and versionName for stable releases.
 
