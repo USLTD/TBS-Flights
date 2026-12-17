@@ -22,9 +22,14 @@ public final class WatchJob extends JobService {
             scheduler.cancel(JOB);
             return;
         }
-        for(JobInfo job:scheduler.getAllPendingJobs())if(job.getId()==JOB)return;
+        long interval=c.getSharedPreferences("settings",0).getInt("jobMin",15)*60000L;
+        for(JobInfo job:scheduler.getAllPendingJobs())if(job.getId()==JOB&&job.getIntervalMillis()==interval)return;
         scheduler.schedule(new JobInfo.Builder(JOB,new ComponentName(c,WatchJob.class))
-            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).setPeriodic(15*60000L).build());
+            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).setPeriodic(interval).build());
+    }
+    static void ensureChannel(Context c){
+        if(Build.VERSION.SDK_INT>=26)((NotificationManager)c.getSystemService(NOTIFICATION_SERVICE))
+            .createNotificationChannel(new NotificationChannel(CHANNEL,tr("Flight alerts"),NotificationManager.IMPORTANCE_DEFAULT));
     }
     static String signature(Flight f){
         return f.scheduled+"|"+f.estimated+"|"+f.actual+"|"+f.gate+"|"+f.remark;
@@ -34,6 +39,7 @@ public final class WatchJob extends JobService {
         Set<String> pins=p.getStringSet("pins",Collections.emptySet());
         StringBuilder messages=new StringBuilder();
         Map<String,String> alerts=Journal.observe(c,snap);
+        if(DutyData.quiet(p,snap.fetched))return "";
         for(Flight f:snap.flights){
             String msg=alerts.get(f.key);
             if(msg==null||!pins.contains(f.key))continue;
@@ -43,8 +49,11 @@ public final class WatchJob extends JobService {
             NotificationManager manager=(NotificationManager)c.getSystemService(NOTIFICATION_SERVICE);
             Notification.Builder b=new Notification.Builder(c);
             if(Build.VERSION.SDK_INT>=26){
-                manager.createNotificationChannel(new NotificationChannel(CHANNEL,tr("Flight alerts"),NotificationManager.IMPORTANCE_DEFAULT));
+                ensureChannel(c);
                 b.setChannelId(CHANNEL);
+            }else{
+                String sound=p.getString("sound",android.provider.Settings.System.DEFAULT_NOTIFICATION_URI.toString());
+                if(!sound.isEmpty())b.setSound(android.net.Uri.parse(sound));
             }
             int icon=c.getResources().getIdentifier("ic_plane","drawable",c.getPackageName());
             manager.notify(f.key,1,b.setSmallIcon(icon).setContentTitle("TBS Flights").setContentText(msg)
@@ -78,7 +87,7 @@ public final class WatchJob extends JobService {
                     MainActivity.Snapshot snap=new MainActivity.Snapshot(w,a,d,System.currentTimeMillis());
                     MainActivity.saveCache(this,w,a,d,snap.fetched);
                     for(Flight f:snap.flights)pending.remove(f.key);
-                    inspect(this,snap);
+                    DutyData.archive(p,snap,w);inspect(this,snap);
                     if(!next)ShiftWidget.draw(this,snap);
                 }
             }catch(Exception e){android.util.Log.w("TBS","Background refresh failed",e);}

@@ -1,3 +1,10 @@
+## 2.18.0
+
+- View local handover reports, archived peak workload and seat-based estimates with coverage. Export to CSV, Excel XML or print to PDF.
+- Add private flight notes and aircraft details. See country flags for mapped airports.
+- Set arrival activity, refresh frequency, alert quiet hours, notification sounds and separate estimate and actual delay thresholds.
+- Transfer board and rotation preferences with a JSON file. Clear all changes or expire only read entries.
+
 ## 2.17.0
 
 - Show the sector on duty and the incoming sector at the daily 10:00 handover.

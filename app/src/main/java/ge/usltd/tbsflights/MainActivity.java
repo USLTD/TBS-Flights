@@ -40,7 +40,7 @@ public final class MainActivity extends Activity {
     private int direction=0; private volatile int generation=0; private String airline="",route="",flight="";
     private int bg,fg,muted,accent,headerBg,dividerColor,arrivalColor,departureColor;
     private TextView window,sync,listTitle; private CountRow stats,arrStats,depStats; private TextView[] totals; private ImageButton refresh,filter; private ProgressBar progress;private ListView list;private FlightAdapter adapter;private Snapshot snapshot; private String error="";
-    private final Runnable tick=new Runnable(){public void run(){if(!active)return;FlightLogic.Window w=range(System.currentTimeMillis());if(!busy&&((snapshot!=null&&!w.key().equals(snapshot.key))||(auto&&(snapshot==null||System.currentTimeMillis()-snapshot.fetched>=120000))))refresh();else render();handler.postDelayed(this,30000);}};
+    private final Runnable tick=new Runnable(){public void run(){if(!active)return;FlightLogic.Window w=range(System.currentTimeMillis());if(!busy&&((snapshot!=null&&!w.key().equals(snapshot.key))||(auto&&(snapshot==null||System.currentTimeMillis()-snapshot.fetched>=prefs.getInt("refreshMin",2)*60000L))))refresh();else render();handler.postDelayed(this,30000);}};
     @Override public void onCreate(Bundle state){
         prefs=getSharedPreferences("settings",MODE_PRIVATE);
         black=prefs.getBoolean("black",false);
@@ -60,7 +60,7 @@ public final class MainActivity extends Activity {
         incomingDate=prefs.getLong("incomingDate",0);
         next=prefs.getBoolean("next",false);direction=prefs.getInt("direction",0);showAll=prefs.getBoolean("all",false);summary=prefs.getBoolean("summary",false);auto=prefs.getBoolean("auto",true);airline=prefs.getString("airline","");route=prefs.getString("route","");flight=prefs.getString("flight","");
         logos=new AirlineLogos(getCacheDir());
-        buildUi();render();refresh();WatchJob.schedule(this);
+        Journal.prune(this,false);buildUi();render();refresh();WatchJob.schedule(this);
     }
     // Density affects the board. Platform font scaling and natural wrapping remain enabled.
     private int sizeFor(int compact,int normal,int comfortable){
@@ -309,6 +309,7 @@ public final class MainActivity extends Activity {
         });
         toggle.setText((filtered?"▾ ":"▸ ")+tr("Filters"));
         add(form,toggle);add(form,fields);
+        pair(form,command("Refresh and alerts",v->alertsSetup()),command("Settings and data",v->storageSetup()));
         ScrollView scroll=new ScrollView(this);scroll.addView(form);scroll.setScrollbarFadingEnabled(false);
         surface(new AlertDialog.Builder(this).setTitle(tr("Options")).setIcon(icon("settings",muted,24)).setView(scroll).setPositiveButton(tr("Apply"),(d,w)->{showAll=aAll.isChecked();summary=aSummary.isChecked();auto=aAuto.isChecked();airline=a.getText().toString().trim();route=r.getText().toString().trim();flight=f.getText().toString().trim();saveSettings();
             startMin=minutes[0];endMin=minutes[1];
@@ -330,7 +331,7 @@ public final class MainActivity extends Activity {
         if(Build.VERSION.SDK_INT>=26)id.setAutoSizeTextTypeUniformWithConfiguration(14,27,1,TypedValue.COMPLEX_UNIT_SP);
 
         add(side,id);
-        TextView label=text(city,13,0xffcce2f1,false);
+        TextView label=text(DutyData.flag(code)+tr(city),13,0xffcce2f1,false);
         label.setGravity(gravity);
         add(side,label);
         return side;
@@ -474,6 +475,17 @@ public final class MainActivity extends Activity {
         detailField(body,"Included in",duties,"calendar");
         if(f.arrival)detailField(body,"Scheduled arrival",time(f.scheduled),"arrive");
         else detailField(body,"Passenger window",time(Board.activity(prefs,f))+" → "+time(Math.max(f.scheduled,f.estimated==null?0:f.estimated)),"clock");
+        JSONObject annotation=DutyData.note(prefs,f);
+        detailField(body,"Aircraft type",DutyData.type(annotation,f),"plane");
+        detailField(body,"Registration",DutyData.reg(annotation,f),"plane");
+        int seats=DutyData.seats(annotation,f),load=prefs.getInt("load",80);
+        if(seats>0){
+            detailField(body,"Seats",""+seats,"list");
+            detailField(body,"Estimated passengers",Math.round(seats*load/100.0)+" ("+load+"%)","list");
+        }
+        detailField(body,"Flight notes",annotation.optString("note"),"info");
+        Button annotateButton=command("Notes and aircraft",null);
+        add(body,annotateButton);
         Button pin=new Button(this);
         pin.setAllCaps(false);
         pin.setText(tr(pins.contains(f.key)?"Unpin flight":"Pin flight"));
@@ -490,6 +502,7 @@ public final class MainActivity extends Activity {
         scroll.addView(panel);
         AlertDialog dialog=new AlertDialog.Builder(this).setView(scroll).setPositiveButton(tr("Close"),null).show();
         surface(dialog);
+        annotateButton.setOnClickListener(v->annotate(f,dialog));
         close.setOnClickListener(v->dialog.dismiss());
         dialog.setOnDismissListener(ignored->flag.setTag(null));
     }
@@ -533,7 +546,7 @@ public final class MainActivity extends Activity {
         Future<JSONObject> ar=network.submit(()->TavApi.fetch("ARR",w)),de=network.submit(()->TavApi.fetch("DEP",w));
         try{
             JSONObject a=ar.get(),d=de.get();long t=System.currentTimeMillis();
-            Snapshot s=new Snapshot(w,a,d,t);saveCache(this,w,a,d,t);return s;
+            Snapshot s=new Snapshot(w,a,d,t);saveCache(this,w,a,d,t);DutyData.archive(prefs,s,w);return s;
         }finally{ar.cancel(true);de.cancel(true);}
     }
     private void refresh(){
@@ -587,7 +600,7 @@ public final class MainActivity extends Activity {
         groupButton.setText((grouped?"✓ ":"")+tr("Group by hour"));
         outlook.setEnabled(snapshot!=null);
         outlook.setText(tr("Outlook"));
-        FlightLogic.Outlook plan=new FlightLogic.Outlook();
+        FlightLogic.Outlook plan=new FlightLogic.Outlook(prefs.getInt("arrival",30));
         ArrayList<Flight> visible=new ArrayList<>();if(snapshot==null||!snapshot.key.equals(w.key())){stats.show(null);arrStats.show(null);depStats.show(null);String[] labels={"Counted","done","cancelled","diverted"};for(int i=0;i<totals.length;i++)totals[i].setText("— "+tr(labels[i]));
             int c=busy?arrivalColor:0xffd84a4a;styleBadge(sync,busy?"refresh":"warning",c);sync.setText(busy?tr("Syncing"):error.isEmpty()?tr("No data"):tr("Error"));listTitle.setText(tr("Flights"));mini.setText(tr("Flights"));displayed=visible;adapter.update(visible);return;}
         FlightLogic.Counts counts=new FlightLogic.Counts(),arr=new FlightLogic.Counts(),dep=new FlightLogic.Counts();
@@ -645,7 +658,7 @@ public final class MainActivity extends Activity {
         for(Flight f:updated.flights){
             Flight before=previous.get(f.key);
             if(before==null)continue;
-            String diff=Journal.diff(Journal.values(before),Journal.values(f),7);
+            String diff=Journal.diff(Journal.values(before),Journal.values(f),15);
             if(!diff.isEmpty())changed.put(f.key,diff);
         }
     }
@@ -657,7 +670,7 @@ public final class MainActivity extends Activity {
         long[] peak=plan.peak();
         b.append("\n\n").append(tr("Peak overlap")).append(" · ").append(peak[0]).append(" ").append(tr("Flights"));
         if(peak[0]>0)b.append("\n").append(time(peak[1])).append(" → ").append(time(peak[2]));
-        b.append("\n").append(tr("Arrival window")).append(" · 30 ").append(tr("min"));
+        b.append("\n").append(tr("Arrival window")).append(" · ").append(prefs.getInt("arrival",30)).append(" ").append(tr("min"));
         b.append("\n").append(tr("Check-in before departure (min)")).append(" · ").append(lead);
         b.append("\n\n").append(tr("Published schedule"));
         for(boolean arr:new boolean[]{true,false}){
@@ -772,6 +785,184 @@ public final class MainActivity extends Activity {
     private int number(EditText e){
         try{return Integer.parseInt(e.getText().toString());}catch(Exception ignored){return -1;}
     }
+    private void annotate(Flight f,AlertDialog parent){
+        LinearLayout box=col();JSONObject current=DutyData.note(prefs,f);
+        add(box,text("Flight notes",14,fg,true));
+        EditText note=field(box,"Flight notes",current.optString("note"),false);
+        note.setSingleLine(false);note.setMinLines(2);note.setMaxLines(6);
+        note.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(1600)});
+        add(box,text("Aircraft type",13,muted,true));
+        EditText type=field(box,f.type,current.optString("type"),false);
+        add(box,text("Registration",13,muted,true));
+        EditText reg=field(box,f.reg,current.optString("reg"),false);
+        add(box,text("Seats",13,muted,true));
+        EditText seats=field(box,f.seats>0?""+f.seats:"",current.optInt("seats")>0?current.optString("seats"):"",true);
+        for(EditText input:new EditText[]{type,reg})input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(32)});
+        add(box,text("Local entries override available aircraft data. Leave blank to reset.",13,muted,false));
+        AlertDialog d=dialog(f.number,box);
+        add(box,command("Save",v->{
+            int n=number(seats);
+            if(seats.length()>0&&(n<1||n>1000)){seats.setError("1–1000");return;}
+            try{
+                JSONObject obj=new JSONObject().put("note",note.getText().toString().trim()).put("type",type.getText().toString().trim())
+                    .put("reg",reg.getText().toString().trim()).put("seats",Math.max(0,n));
+                SharedPreferences.Editor ed=prefs.edit();
+                if(n<=0&&obj.getString("note").isEmpty()&&obj.getString("type").isEmpty()&&obj.getString("reg").isEmpty())ed.remove("note."+f.key);
+                else ed.putString("note."+f.key,obj.toString());
+                ed.apply();d.dismiss();parent.dismiss();details(f);
+            }catch(JSONException ex){message("Error");}
+        }));
+    }
+    private void message(String label){Toast.makeText(this,tr(label),Toast.LENGTH_LONG).show();}
+    private EditText numberField(LinearLayout box,String label,String key,int defaultValue){
+        add(box,text(label,13,fg,true));return field(box,"",""+prefs.getInt(key,defaultValue),true);
+    }
+    private boolean valid(EditText input,int low,int high){
+        int n=number(input);
+        if(n>=low&&n<=high)return true;
+        input.requestFocus();input.setError(low+"–"+high);return false;
+    }
+    private void alertsSetup(){
+        LinearLayout box=col();
+        EditText every=numberField(box,"Refresh interval (min)","refreshMin",2);
+        EditText job=numberField(box,"Background interval (min)","jobMin",15);
+        int[] times={prefs.getInt("muteFrom",0),prefs.getInt("muteTo",0)};
+        pair(box,clockPicker("Quiet from",times,0),clockPicker("Quiet until",times,1));
+        add(box,text("Equal times disable quiet hours. Changes are still recorded.",13,muted,false));
+        add(box,command("Notification sound",v->{
+            try{
+                if(Build.VERSION.SDK_INT>=26){
+                    WatchJob.ensureChannel(this);
+                    startActivity(new Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName())
+                        .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID,"pinned"));
+                }else{
+                    startActivityForResult(new Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER)
+                        .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE,android.media.RingtoneManager.TYPE_NOTIFICATION),603);
+                }
+            }catch(ActivityNotFoundException ex){message("Data unavailable");}
+        }));
+        AlertDialog d=dialog("Refresh and alerts",box);
+        add(box,command("Save",v->{
+            if(!valid(every,1,60)||!valid(job,15,1440))return;
+            prefs.edit().putInt("refreshMin",number(every)).putInt("jobMin",number(job))
+               .putInt("muteFrom",times[0]).putInt("muteTo",times[1]).apply();
+            WatchJob.schedule(this);d.dismiss();
+        }));
+    }
+    private void storageSetup(){
+        LinearLayout box=col();
+        EditText arrival=numberField(box,"Arrival activity (min)","arrival",30);
+        EditText load=numberField(box,"Assumed occupancy (%)","load",80);
+        EditText keep=numberField(box,"Read history retention (days, 0 keeps all)","retention",0);
+        AlertDialog d=dialog("Settings and data",box);
+        add(box,command("Save",v->{
+            if(!valid(arrival,1,240)||!valid(load,1,100)||!valid(keep,0,3650))return;
+            prefs.edit().putInt("arrival",number(arrival)).putInt("load",number(load)).putInt("retention",number(keep)).apply();
+            Journal.prune(this,false);render();d.dismiss();
+        }));
+        add(box,command("Clear history",v->surface(new AlertDialog.Builder(this)
+            .setMessage(tr("Delete all changes on this device, including unread changes?"))
+            .setPositiveButton(tr("Clear history"),(dd,i)->{Journal.prune(this,true);render();})
+            .setNegativeButton(tr("Cancel"),null).show())));
+        add(box,command("Export settings",v->{
+            try{saveFile("TBS-settings.json","application/json",DutyData.config(prefs));}
+            catch(JSONException ex){message("Error");}
+        }));
+        add(box,command("Import settings",v->{
+            try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),602);}
+            catch(ActivityNotFoundException ex){message("Data unavailable");}
+        }));
+    }
+    private void reportView(){
+        LinearLayout box=col();
+        AlertDialog d=dialog("Handover report",box);
+        FlightLogic.Window active=range(System.currentTimeMillis()),w=Board.duty(prefs,active.date);
+        FlightLogic.Window two=handover?Board.duty(prefs,active.date+FlightLogic.DAY):null;
+        DutyData.Report report=snapshot==null||!snapshot.key.equals(active.key())?null:
+            new DutyData.Report(prefs,snapshot.flights,w,two,snapshot.fetched);
+        if(report==null||report.grid.size()<=1)add(box,text("Data unavailable",14,muted,false));
+        else{
+            add(box,text("Report includes the whole duty, regardless of filters.",13,muted,false));
+            TextView lines=text(TextUtils.join("\n",report.lines),14,fg,false);
+            lines.setTextIsSelectable(true);pad(lines,6);add(box,lines);
+            pair(box,command("CSV",v->saveFile(report.name+".csv","text/csv",report.export(0))),
+                     command("Excel XML",v->saveFile(report.name+".xml","application/xml",report.export(1))));
+            add(box,command("Print / PDF",v->print(report)));
+        }
+        add(box,text("Saved reports",15,arrivalColor,true));
+        JSONArray saved=Board.array(prefs.getString("reports","[]"));
+        if(saved.length()==0)add(box,text("No saved reports",13,muted,false));
+        for(int i=0;i<saved.length();i++){
+            JSONArray item=saved.optJSONArray(i);
+            long date=item.optLong(0);
+            add(box,command(sectorName(date)+" · "+FlightLogic.fmt(date,"dd.MM.yyyy")+" · "+tr("Counted")+" "+item.optInt(4)
+                +"\n"+tr("Projected peak")+" "+item.optInt(2)+(item.optLong(3)==0?"":" · "+time(item.optLong(3)))+
+                " · "+tr("Last observation")+" "+time(item.optLong(1)),v->{d.dismiss();navigate(date);}));
+        }
+    }
+    private android.webkit.WebView printing;
+    private void print(DutyData.Report report){
+        if(printing!=null)printing.destroy();
+        printing=new android.webkit.WebView(this);
+        printing.getSettings().setBlockNetworkLoads(true);
+        printing.getSettings().setAllowFileAccess(false);
+        printing.getSettings().setAllowContentAccess(false);
+        printing.setWebViewClient(new android.webkit.WebViewClient(){
+            @Override public void onPageFinished(android.webkit.WebView view,String url){
+                if(view!=printing||isFinishing())return;
+                android.print.PrintManager manager=(android.print.PrintManager)getSystemService(PRINT_SERVICE);
+                if(manager==null){message("Data unavailable");return;}
+                manager.print(report.name,view.createPrintDocumentAdapter(report.name),
+                    new android.print.PrintAttributes.Builder().setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4.asLandscape()).build());
+            }
+        });
+        printing.loadDataWithBaseURL(null,report.export(2),"text/html","UTF-8",null);
+    }
+    private String pendingFile;
+    private void saveFile(String name,String mime,String data){
+        pendingFile=data;
+        try{startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(mime).putExtra(Intent.EXTRA_TITLE,name),601);}
+        catch(ActivityNotFoundException ex){pendingFile=null;message("Data unavailable");}
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request==603&&result==RESULT_OK&&data!=null){
+            android.net.Uri sound=data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
+            prefs.edit().putString("sound",sound==null?"":sound.toString()).apply();return;
+        }
+        if(request!=601&&request!=602)return;
+        String payload=pendingFile;pendingFile=null;
+        if(result!=RESULT_OK||data==null||data.getData()==null)return;
+        android.net.Uri uri=data.getData();
+        if(!"content".equals(uri.getScheme())){message("Error");return;}
+        coordinator.execute(()->{
+            try{
+                if(request==601){
+                    if(payload==null)throw new java.io.IOException();
+                    try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                        out.write(payload.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    }
+                    handler.post(()->message("Saved"));return;
+                }
+                java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+                try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
+                    byte[] buf=new byte[4096];int n;
+                    while((n=in.read(buf))!=-1){
+                        if(bytes.size()+n>65536)throw new java.io.IOException();bytes.write(buf,0,n);
+                    }
+                }
+                SharedPreferences.Editor edit=DutyData.validate(prefs,bytes.toString("UTF-8"));
+                handler.post(()->{
+                    if(isDestroyed()||isFinishing())return;
+                    surface(new AlertDialog.Builder(this).setMessage(tr("Replace board and rotation settings on this device?"))
+                        .setPositiveButton(tr("Import settings"),(d,i)->{edit.apply();Journal.prune(this,false);recreate();})
+                        .setNegativeButton(tr("Cancel"),null).show());
+                });
+            }catch(Exception ex){handler.post(()->message(request==602?"Invalid settings file":"Error"));}
+        });
+    }
     private void leads(){
         LinearLayout box=col();
         add(box,text("Destination overrides airline, then the default applies.",14,fg,false));
@@ -810,7 +1001,7 @@ public final class MainActivity extends Activity {
             if(!all&&e.optBoolean(5)||key!=null&&!key.equals(e.optString(0)))continue;
             found++;
             TextView title=text(e.optString(1)+" · "+time(e.optLong(2)),14,arrivalColor,true);pad(title,5);add(box,title);
-            add(box,text(Journal.diff(e.optJSONArray(3),e.optJSONArray(4),7),14,fg,false));
+            add(box,text(Journal.diff(e.optJSONArray(3),e.optJSONArray(4),15),14,fg,false));
             if(!e.optBoolean(5))add(box,command("Mark read",v->{
                 Journal.read(this,key,index);d.dismiss();render();history(key,all);
             }));
@@ -821,14 +1012,16 @@ public final class MainActivity extends Activity {
         LinearLayout box=col();int mask=prefs.getInt("mask."+f.key,7);
         CheckBox gate=check("Gate",(mask&1)!=0),status=check("Status",(mask&2)!=0),times=check("Time",(mask&4)!=0);
         add(box,gate);add(box,status);add(box,times);
-        add(box,text("Minimum delay (min)",14,fg,true));
+        add(box,text("Minimum estimate delay (min)",14,fg,true));
         EditText delay=field(box,"min",""+prefs.getInt("delay."+f.key,0),true);
+        EditText actual=numberField(box,"Minimum actual delay (min)","actualDelay."+f.key,prefs.getInt("delay."+f.key,0));
         add(box,text("0 for any time change",13,muted,false));
         AlertDialog d=dialog("Alerts",box);
         add(box,command("Save",v->{
             int n=number(delay);if(n<0||n>1440){delay.setError("0–1440");return;}
+            if(!valid(actual,0,1440))return;
             int bits=(gate.isChecked()?1:0)|(status.isChecked()?2:0)|(times.isChecked()?4:0);
-            prefs.edit().putInt("mask."+f.key,bits).putInt("delay."+f.key,n).apply();d.dismiss();
+            prefs.edit().putInt("mask."+f.key,bits).putInt("delay."+f.key,n).putInt("actualDelay."+f.key,number(actual)).apply();d.dismiss();
         }));
     }
     private void quick(Flight f){
@@ -897,7 +1090,7 @@ public final class MainActivity extends Activity {
         combined=tool("Two-duty timeline",v->{handover=!handover;shared=false;resetList();refresh();});
         sharedOnly=tool("Shared flights only",v->{shared=!shared;resetList();render();});
         sort=tool("Activity",v->{prefs.edit().putBoolean("activity",!prefs.getBoolean("activity",true)).apply();folded.clear();render();});
-        inbox=tool("Changes",v->history(null));tool("Filters",v->filterEditor());
+        inbox=tool("Changes",v->history(null));tool("Filters",v->filterEditor());tool("Report",v->reportView());
         JSONArray saved=Board.array(prefs.getString("filters","[]"));
         for(int i=0;i<saved.length();i++){
             JSONArray p=saved.optJSONArray(i);tool("★ "+p.optString(0),v->choose(p));
@@ -1074,5 +1267,5 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume(){super.onResume();updates.resume();active=true;handler.removeCallbacks(tick);handler.postDelayed(tick,1000);}
     @Override protected void onPause(){active=false;handler.removeCallbacks(tick);super.onPause();}
-    @Override protected void onDestroy(){generation++;active=false;handler.removeCallbacksAndMessages(null);coordinator.shutdownNow();network.shutdownNow();updates.close();logos.close();super.onDestroy();}
+    @Override protected void onDestroy(){generation++;active=false;handler.removeCallbacksAndMessages(null);coordinator.shutdownNow();network.shutdownNow();updates.close();logos.close();if(printing!=null)printing.destroy();super.onDestroy();}
 }

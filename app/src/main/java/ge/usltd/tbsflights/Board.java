@@ -32,6 +32,6 @@ final class Board {
     static boolean overlap(SharedPreferences p,Flight f,long start,long end,long now){
         long t=activity(p,f);
         return f.actual==null&&f.status(now).state.isOpen()&&t<end&&
-            (f.arrival?t+1800000L:Math.max(f.scheduled,eta(f)))>start;
+            (f.arrival?t+p.getInt("arrival",30)*60000L:Math.max(f.scheduled,eta(f)))>start;
     }
 }

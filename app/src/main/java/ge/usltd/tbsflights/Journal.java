@@ -18,7 +18,7 @@ final class Journal {
     static String diff(JSONArray a,JSONArray b,int mask){
         List<String> parts=new ArrayList<>();
         for(int i=0;i<labels.length;i++)
-            if((mask&(1<<Math.min(i,2)))!=0&&!Objects.equals(a.opt(i),b.opt(i)))
+            if((mask&(i==4?8:1<<Math.min(i,2)))!=0&&!Objects.equals(a.opt(i),b.opt(i)))
                 parts.add(tr(labels[i])+" "+show(a,i)+" → "+show(b,i));
         return android.text.TextUtils.join(" · ",parts);
     }
@@ -35,6 +35,18 @@ final class Journal {
         }
         store(c).edit().putInt("unread",n).putString("events",rows.toString()).apply();
     }
+    static synchronized void prune(Context c,boolean clear){
+        int days=c.getSharedPreferences("settings",0).getInt("retention",0);
+        if(clear){store(c).edit().remove("events").putInt("unread",0).apply();return;}
+        if(days<1)return;
+        long cutoff=System.currentTimeMillis()-days*FlightLogic.DAY;
+        JSONArray old=events(c),keep=new JSONArray();
+        for(int i=0;i<old.length();i++){
+            JSONArray e=old.optJSONArray(i);
+            if(!e.optBoolean(5)||e.optLong(2)>=cutoff)keep.put(e);
+        }
+        if(old.length()!=keep.length())store(c).edit().putString("events",keep.toString()).apply();
+    }
     static synchronized Map<String,String> observe(Context c,MainActivity.Snapshot snap){
         SharedPreferences p=store(c),settings=c.getSharedPreferences("settings",0);
         SharedPreferences.Editor ed=p.edit();
@@ -47,17 +59,19 @@ final class Journal {
             if(seen.optLong(0)>snap.fetched)continue;
             JSONArray a=seen.optJSONArray(1),b=values(f);
             ed.putString(key,new JSONArray().put((Object)snap.fetched).put(b).toString());
-            if(a==null||diff(a,b,7).isEmpty())continue;
+            if(a==null||diff(a,b,15).isEmpty())continue;
             if(log==null)log=events(c);
             log.put(new JSONArray().put(f.key).put(f.number).put((Object)snap.fetched).put(a).put(b).put(false));
             unread++;
             int mask=settings.getInt("mask."+f.key,7),delay=settings.getInt("delay."+f.key,0);
-            if(delay>0&&(f.actual==null?Board.eta(f):f.actual)-f.scheduled<60000L*delay)mask&=3;
+            int actual=settings.getInt("actualDelay."+f.key,delay);
+            if((mask&4)!=0&&(actual==0||f.actual!=null&&f.actual-f.scheduled>=actual*60000L))mask|=8;
+            if(delay>0&&Board.eta(f)-f.scheduled<60000L*delay)mask&=~4;
             String message=diff(a,b,mask);
             if(!message.isEmpty())messages.put(f.key,f.number+" · "+message);
         }
         if(log!=null)ed.putString("events",log.toString()).putInt("unread",unread);
-        ed.apply();
+        ed.apply();prune(c,false);
         return messages;
     }
 }

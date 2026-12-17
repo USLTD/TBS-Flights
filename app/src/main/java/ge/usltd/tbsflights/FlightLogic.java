@@ -101,6 +101,9 @@ public final class FlightLogic {
     }
     // Sweep half-open windows. Simultaneous starts and ends are combined.
     public static final class Outlook {
+        private final int arrivalMinutes;
+        public Outlook(){this(30);}
+        public Outlook(int minutes){arrivalMinutes=minutes;}
         public final int[] openings=new int[3];
         private final TreeMap<Long,Integer> edges=new TreeMap<>();
         private void edge(long at,int delta){
@@ -114,7 +117,7 @@ public final class FlightLogic {
             if(!state.isOpen()||!w.includesFlight(arrival,scheduled,estimated))return;
             long eta=estimated==null?scheduled:estimated;
             long start=arrival?eta:scheduled-w.lead;
-            long end=arrival?eta+30*MINUTE:Math.max(scheduled,eta);
+            long end=arrival?eta+arrivalMinutes*MINUTE:Math.max(scheduled,eta);
             if(!arrival&&!atGate&&state==State.REMAINING&&start>now&&start>=w.handling){
                 for(int i=0;i<3;i++)if(start-now<=(i+1)*30*MINUTE)openings[i]++;
             }
