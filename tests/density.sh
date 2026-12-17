@@ -8,8 +8,14 @@ cd "$tmp"
 export PATH="$ANDROID_HOME/build-tools/35.0.0:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 image='system-images;android-34;default;x86_64'
 sdkmanager 'platforms;android-35' 'build-tools;35.0.0' emulator "$image" >/dev/null
-echo no | avdmanager create avd -n board -k "$image" --force
+export ANDROID_AVD_HOME="$tmp/avd"
+mkdir -p "$ANDROID_AVD_HOME"
+avdmanager create avd -n board -k "$image" --path "$ANDROID_AVD_HOME/board.avd" --force <<<no
+test -f "$ANDROID_AVD_HOME/board.avd/config.ini"
+printf 'avd.ini.encoding=UTF-8\npath=%s/board.avd\ntarget=android-34\n' "$ANDROID_AVD_HOME" >"$ANDROID_AVD_HOME/board.ini"
+emulator -list-avds | grep -Fx board
 emulator -avd board -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect >emulator.log 2>&1 &
+pid=$!
 export ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
 python3 - <<'PY'
 from pathlib import Path
@@ -26,10 +32,12 @@ p.write_text(s[:a]+'''        JSONArray rows=new JSONArray();
 '''+s[b:])
 PY
 bash build.sh
-timeout 200 adb wait-for-device || { tail -50 emulator.log; exit 1; }
+kill -0 "$pid" || { tail -50 emulator.log; exit 1; }
+timeout 120 adb wait-for-device || { tail -50 emulator.log; exit 1; }
 timeout 180 bash -c 'until [[ $(adb shell getprop sys.boot_completed | tr -d "\r") == 1 ]]; do sleep 2; done'
 adb shell wm size 1080x2400
 adb shell wm density 420
+adb shell wm dismiss-keyguard
 adb shell input keyevent 82
 adb install dist/TBS-Flights.apk
 python3 tests/density.py || { adb logcat -d -s AndroidRuntime:E | tail -40; exit 1; }
