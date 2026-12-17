@@ -29,7 +29,7 @@ public final class ShiftWidget extends AppWidgetProvider {
         v.setTextViewText(id(c,"widget_title"),"TBS · "+tr("Current shift"));
         if(data!=null&&w.key().equals(data.key)){
             int a=0,d=0;
-            for(Flight f:data.flights)if(w.includesFlight(f.arrival,f.scheduled,f.estimated)&&f.status(now).state==FlightLogic.State.REMAINING){
+            for(Flight f:data.flights)if(Board.includes(p,w,f)&&f.status(now).state==FlightLogic.State.REMAINING){
                 if(f.arrival)a++;else d++;
             }
             v.setTextViewText(id(c,"widget_counts"),tr("ARR")+" "+a+"   "+tr("DEP")+" "+d);

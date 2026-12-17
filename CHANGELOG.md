@@ -1,3 +1,10 @@
+## 2.16.0
+
+- Sort by passenger activity and customize check-in times by destination or airline.
+- Review combined shifts, shared flights and half-hour workload.
+- Track changes on this device and configure alerts for each pin.
+- Save filters, choose row details, jump to now and long-press for quick actions.
+
 ## 2.15.1
 
 - Compact, Normal and Comfortable now resize the whole flight board, including the summary, controls, badges, times and airline logos.

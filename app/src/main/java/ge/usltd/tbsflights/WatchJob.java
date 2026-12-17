@@ -14,7 +14,7 @@ public final class WatchJob extends JobService {
     private Thread worker;
 
     static FlightLogic.Window window(SharedPreferences p,long now,boolean next){
-        return FlightLogic.window(now,next,p.getInt("startMin",590),p.getInt("endMin",660),p.getInt("lead",120));
+        return FlightLogic.window(now,next,p.getInt("startMin",590),p.getInt("endMin",660),Board.max(p));
     }
     static void schedule(Context c){
         JobScheduler scheduler=(JobScheduler)c.getSystemService(JOB_SCHEDULER_SERVICE);
@@ -33,15 +33,10 @@ public final class WatchJob extends JobService {
         SharedPreferences p=c.getSharedPreferences("settings",0);
         Set<String> pins=p.getStringSet("pins",Collections.emptySet());
         StringBuilder messages=new StringBuilder();
+        Map<String,String> alerts=Journal.observe(c,snap);
         for(Flight f:snap.flights){
-            if(!pins.contains(f.key))continue;
-            String key="pin."+f.key,previous=p.getString(key,""),current=signature(f);
-            if(previous.equals(current)||p.getLong(key+".at",0)>snap.fetched)continue;
-            p.edit().putString(key,current).putLong(key+".at",snap.fetched).apply();
-            if(previous.isEmpty())continue;
-            String msg=f.number+" · "+tr(f.status(snap.fetched).displayLabel())+" · "+
-                FlightLogic.fmt(f.estimated==null?f.scheduled:f.estimated,"HH:mm")+
-                (f.gate.isEmpty()?"":" · "+tr("Gate")+" "+f.gate);
+            String msg=alerts.get(f.key);
+            if(msg==null||!pins.contains(f.key))continue;
             if(messages.length()>0)messages.append('\n');
             messages.append(msg);
             if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)continue;
