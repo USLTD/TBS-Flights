@@ -1,3 +1,9 @@
+## 2.18.1
+
+- Show when duty data is unavailable instead of showing a zero workload.
+- Show the last included opening in the calendar and Outlook. Handover reports identify active shared flights.
+- Preserve minute-level lead times across settings transfers.
+
 ## 2.18.0
 
 - View local handover reports, archived peak workload and seat-based estimates with coverage. Export to CSV, Excel XML or print to PDF.

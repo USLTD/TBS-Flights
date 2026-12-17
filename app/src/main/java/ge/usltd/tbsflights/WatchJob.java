@@ -85,6 +85,7 @@ public final class WatchJob extends JobService {
                     org.json.JSONObject a=TavApi.fetch("ARR",w),d=TavApi.fetch("DEP",w);
                     if(Thread.currentThread().isInterrupted())return;
                     MainActivity.Snapshot snap=new MainActivity.Snapshot(w,a,d,System.currentTimeMillis());
+                    if(snap.flights.isEmpty())continue;
                     MainActivity.saveCache(this,w,a,d,snap.fetched);
                     for(Flight f:snap.flights)pending.remove(f.key);
                     DutyData.archive(p,snap,w);inspect(this,snap);

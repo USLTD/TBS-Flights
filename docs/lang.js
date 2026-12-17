@@ -1,4 +1,8 @@
 const words={
+  "No flights published": "რეისები არ გამოქვეყნებულა",
+  "Shared active flights": "საერთო აქტიური რეისები",
+  "Include finished, cancelled, diverted and gate closed": "დასრულებული, გაუქმებული, გადამისამართებული და დახურული გასასვლელის მქონე რეისების ჩვენება",
+  "Check-in counter": "რეგისტრაციის დახლი",
   "Arrival activity (min)": "ჩამოფრენის შემდეგ (წთ)",
   "Refresh and alerts": "განახლება და შეტყობინებები",
   "Refresh interval (min)": "განახლების ინტერვალი (წთ)",

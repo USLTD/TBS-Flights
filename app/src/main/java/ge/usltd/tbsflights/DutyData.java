@@ -105,7 +105,7 @@ final class DutyData {
                 boolean a=Board.includes(p,w,f),b=Board.includes(p,incoming,f);
                 if(!a&&(two==null||!b))continue;
                 Status status=f.status(now);counts.add(status.state);
-                if(a&&b)shared.add(f.number+" · "+f.route+" · "+fmt(f.scheduled,"HH:mm")+" · "+tr(status.displayLabel()));
+                if(a&&b&&status.state.isOpen())shared.add(f.number+" · "+f.route+" · "+fmt(f.scheduled,"HH:mm")+" · "+tr(status.displayLabel()));
                 JSONObject entry=note(p,f);int n=seats(entry,f);
                 long activity=Board.activity(p,f);
                 grid.add(new String[]{f.number,tr(f.arrival?"ARR":"DEP"),f.arrival?f.route+" → TBS":"TBS → "+f.route,
@@ -130,7 +130,7 @@ final class DutyData {
             lines.add(tr("Projected peak")+" "+peak+(at==0?"":" · "+full(at)));
             lines.add(tr("Flights with seat data")+" "+known+"/"+(grid.size()-1-counts.cancelled-counts.diverted));
             lines.add(tr("Estimated passengers")+" · "+(known==0?"—":Math.round(totalSeats*load/100.0)+" ("+load+"%)"));
-            lines.add(tr("Both duties")+" · "+shared.size());lines.addAll(shared);
+            lines.add(tr("Shared active flights")+" · "+shared.size());lines.addAll(shared);
             lines.add(tr("Last observation")+" · "+full(seen));
         }
         private void edge(Map<Long,Integer> map,long t,int n){map.put(t,map.containsKey(t)?map.get(t)+n:n);}

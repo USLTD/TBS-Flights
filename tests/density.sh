@@ -31,12 +31,33 @@ p.write_text(s[:a]+'''        JSONArray rows=new JSONArray();
             long next=FlightLogic.window(System.currentTimeMillis(),true).handling;
             rows.put(new JSONObject().put("flightLeg","DEPARTURE").put("afskey","shared")
                 .put("stad",FlightLogic.fmt(next+7200000L,"dd.MM.yyyy HH:mm"))
-                .put("airlineIata","G9").put("flightNumber","999").put("checkin","30").put("gate","101")
+                .put("airlineIata","G9").put("flightNumber","999").put("seatCount",150).put("aircraftType","A320").put("registration","TEST").put("checkin","30").put("gate","101")
                 .put("remark",new JSONObject().put("remarkEn","ON TIME")));
         }
         return new JSONObject().put("flights",rows);
     }
 '''+s[b:])
+# Exercise settings round trips and overnight quiet hours on Android's actual JSON implementation.
+activity=p.with_name('MainActivity.java')
+text=activity.read_text()
+activity.write_text(text.replace('        black=prefs.getBoolean("black",false);','''        try{
+            SharedPreferences fixture=getSharedPreferences("roundtrip",0);
+            fixture.edit().clear().putInt("lead",137).putInt("muteFrom",1380).putInt("muteTo",420).apply();
+            String json=DutyData.config(fixture);
+            fixture.edit().clear().apply();
+            DutyData.validate(fixture,json).apply();
+            if(fixture.getInt("lead",0)!=137||!DutyData.quiet(fixture,FlightLogic.stamp("17.12.2026 00:01"))
+               ||DutyData.quiet(fixture,FlightLogic.stamp("17.12.2026 07:00")))throw new AssertionError("quiet hours");
+            JSONObject bad=new JSONObject(json);bad.getJSONObject("settings").put("lead",0);
+            try{DutyData.validate(fixture,bad.toString());throw new AssertionError("invalid settings");}catch(JSONException expected){}
+            JSONObject obj=new JSONObject().put("flightLeg","DEPARTURE").put("flightNumber","G9999")
+                .put("stad","17.12.2026 11:50").put("seatCount",150).put("aircraftType","A320");
+            FlightLogic.Window duty=FlightLogic.window(FlightLogic.stamp("17.12.2026 09:59"),false);
+            DutyData.Report report=new DutyData.Report(fixture,Arrays.asList(new Flight(obj)),duty,null,duty.end);
+            if(!report.export(0).contains("G9999")||!report.export(1).contains("A320")||!report.export(2).contains("120 (80%)"))
+                throw new AssertionError("report exports");
+        }catch(JSONException e){throw new AssertionError(e);}
+        black=prefs.getBoolean("black",false);'''))
 PY
 bash build.sh
 kill -0 "$pid" || { tail -50 emulator.log; exit 1; }

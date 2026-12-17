@@ -28,12 +28,13 @@ public final class ShiftWidget extends AppWidgetProvider {
         RemoteViews v=new RemoteViews(c.getPackageName(),layout);
         v.setTextViewText(id(c,"widget_title"),"TBS · "+tr("On duty")+" · "+tr("Sector")+" "+Board.roster(p).at(w.date));
         if(data!=null&&w.key().equals(data.key)){
-            int a=0,d=0;
-            for(Flight f:data.flights)if(Board.includes(p,w,f)&&f.status(now).state==FlightLogic.State.REMAINING){
+            int a=0,d=0,published=0;
+            for(Flight f:data.flights)if(Board.includes(p,w,f)){
+                published++;if(f.status(now).state!=FlightLogic.State.REMAINING)continue;
                 if(f.arrival)a++;else d++;
             }
-            v.setTextViewText(id(c,"widget_counts"),tr("ARR")+" "+a+"   "+tr("DEP")+" "+d);
-            v.setTextViewText(id(c,"widget_time"),tr("Remaining")+" "+(a+d)+" · "+FlightLogic.fmt(data.fetched,"dd/MM HH:mm"));
+            v.setTextViewText(id(c,"widget_counts"),published==0?"—":tr("ARR")+" "+a+"   "+tr("DEP")+" "+d);
+            v.setTextViewText(id(c,"widget_time"),published==0?tr("No flights published"):tr("Remaining")+" "+(a+d)+" · "+FlightLogic.fmt(data.fetched,"dd/MM HH:mm"));
         }else v.setTextViewText(id(c,"widget_time"),tr("Open app to refresh"));
         v.setOnClickPendingIntent(id(c,"widget_root"),launch(c));
         AppWidgetManager.getInstance(c).updateAppWidget(new ComponentName(c,ShiftWidget.class),v);

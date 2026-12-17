@@ -48,6 +48,7 @@ function navigate(date){
 function calendar(){
   const today=dutyDate(Date.now()),mine=nextDuty(today,rota);
   panel(tr('Duty calendar'),'<p>'+tr('On duty changes at 10:00. Incoming is the sector taking over at the next 10:00.')+'</p>'+
+    '<b>'+dutyLabel(windowNow().d)+'</b><p>'+tr('Last opening (inclusive)')+' · '+stamp(windowNow().lastOpening-60000)+'</p>'+
     button('prev','Previous duty')+'<button id="mine">'+tr('My next duty')+' · '+dutyLabel(mine)+'</button>'+
     '<label>'+tr('Duty start date')+'<input id="chosen" type="date" required min="2000-01-01" max="2099-12-31" value="'+iso(windowNow().d)+'"></label>'+
     '<b id="preview"></b>'+button('go','Show date')+button('config','Sector rotation'));
@@ -117,8 +118,8 @@ function reportView(){
   const label=dutyName(w.d)+(w.two?' → '+dutyName(w.two.d):'');
   const {grid,lines}=report(rows,w,prefs,notes,label);
   const name='TBS-'+iso(w.d)+(w.two?'-2':'');
-  const handoverRows=rows.filter(f=>included(f,w.two||range(Date.now(),true,w.d+DAY))&&(!w.one||included(f,w.one)));
-  lines.push(tr('Both duties')+' · '+handoverRows.length);
+  const handoverRows=rows.filter(f=>open(f)&&included(f,w.two||range(Date.now(),true,w.d+DAY))&&(!w.one||included(f,w.one)));
+  lines.push(tr('Shared active flights')+' · '+handoverRows.length);
   lines.push(...handoverRows.map(f=>f.num+' · '+f.route+' · '+clock(f.t)+' · '+tr(f.remark||'Scheduled')));
   if(s)lines.push(tr('Last observation')+' · '+stamp(s.at));
   panel(tr('Handover report'),(rows.length?'<p>'+tr('Report includes the whole duty, regardless of filters.')+'</p><div class="summaryText">'+esc(lines.join('\n'))+'</div>'+
@@ -279,7 +280,7 @@ function tools(w,full){
     saved.map((p,i)=>'<button data-preset="'+i+'" aria-pressed="'+(p===preset)+'">'+esc(p.name)+'</button>').join('');
   if($('shared'))$('shared').onclick=()=>{shared=!shared;bar=null;folded.clear();render()};
   const list=full||[];
-  $('mini').textContent=tr('Remaining')+' '+counts(list).remaining+' · '+tr('ARR')+' '+counts(list.filter(f=>f.arr)).remaining+' · '+tr('DEP')+' '+counts(list.filter(f=>!f.arr)).remaining+' ▾';
+  $('mini').textContent=!list.length?tr(full?'No flights published':'Loading flights…'):tr('Remaining')+' '+counts(list).remaining+' · '+tr('ARR')+' '+counts(list.filter(f=>f.arr)).remaining+' · '+tr('DEP')+' '+counts(list.filter(f=>!f.arr)).remaining+' ▾';
 }
 function plot(){
   const max=Math.max(1,...bars.map(b=>b.rows.length));
@@ -370,7 +371,7 @@ const hourKey=f=>stamp(orderTime(f)).slice(0,-2)+'00';
 function forecast(rows,all,w){
   bars=slots(rows,w,Date.now());
   const {openings,peak,start,end}=outlook(rows,w,Date.now());
-  const lines=[tr('Counter openings within'),openings.map((v,i)=>(i+1)*30+' '+tr('min')+' · '+v).join('    '),'',
+  const lines=[tr('Last opening (inclusive)')+' · '+stamp(w.lastOpening-60000),tr('Counter openings within'),openings.map((v,i)=>(i+1)*30+' '+tr('min')+' · '+v).join('    '),'',
     tr('Peak overlap')+' · '+peak+' '+tr('flights'),peak?stamp(start)+' → '+stamp(end):'—',
     tr('Arrival window')+' · '+prefs.arrival+' '+tr('min'),tr('Check-in before departure (min)')+' · '+prefs.lead,'',tr('Published schedule')];
   for(const arr of [true,false]){
@@ -413,15 +414,15 @@ function render(){
   $('scope').setAttribute('aria-pressed',prefs.all);
   for(const key of ['shift','direction'])Array.from($(key).children).forEach((b,i)=>b.setAttribute('aria-pressed',prefs[key]===i&&(key!=='shift'||calendarDate===null)));
   const match=(v,q)=>v.toLowerCase().includes(q.toLowerCase().trim());
-  const full=s?.rows.filter(f=>w.one?included(f,w.one)||included(f,w.two):included(f,w));
+  const full=s?dutyRows(w,s):undefined;
   const rows=full?.filter(f=>(!shared||!w.one||included(f,w.one)&&included(f,w.two))&&passes(f)&&(!prefs.direction||prefs.direction===(f.arr?1:2))&&
     match([f.num,f.route,f.airline,f.city,f.cityKa].join(' '),$('query').value)&&match(f.airline+' '+f.code,prefs.air)&&match(f.route+' '+f.city+' '+(f.cityKa||''),prefs.city)&&match(f.num,prefs.flight));
-  summary(full);tools(w,full);
+  summary(full?.length?full:null);tools(w,full);
   document.documentElement.dataset.density=prefs.density;
   document.documentElement.classList.toggle('black',prefs.black);
   forecast(rows||[],s?.rows||[],w);
-  $('outlook').disabled=!s;
-  if(!s)$('outlook').textContent=tr('Outlook');
+  $('outlook').disabled=!full?.length;
+  if(!full?.length)$('outlook').textContent=tr('Outlook');
   $('groups').setAttribute('aria-pressed',prefs.groups);
   $('stars').textContent='★ '+tr('Pinned');
   $('stars').setAttribute('aria-pressed',onlyPins);
@@ -455,7 +456,7 @@ function render(){
     (error&&!offline?' · '+tr('Refresh failed'):'')+(writable?'':' · '+tr('Storage unavailable'));
 }
 function remember(w,rows){
-  if(!rows.length&&cached(w)?.rows.length)throw Error('Empty schedule');
+  if(!rows.length&&cached(w)?.rows.length)throw Error(tr('No flights published'));
   const previous=new Map();
   for(const snap of snapshots)for(const f of snap.rows)if(!previous.has(f.key))previous.set(f.key,f);
   const alerts=[];
@@ -517,7 +518,7 @@ function details(f){
     '<div class="settings"><div class="line"><b>'+date(f.t)+(f.arr?' · '+tr('Arrival'):' · '+tr('Departure'))+'</b>'+status(f)+'</div>'+
     '<div class="times">'+time(tr('Scheduled'),f.t)+(ref?time(f.actual?tr('Actual'):tr('Estimated'),ref):'')+'</div>'+
     (delta?'<div class="line fact">'+tr("Difference")+pill((delta>0?'+':'')+delta+' '+tr('min'),'clock',delta>0?'delay':'done')+'</div>':'')+
-    (f.actual&&f.est&&f.est!==f.actual?fact(tr('Estimated'),stamp(f.est)):'')+fact(tr('Gate'),f.gate)+fact(tr('Check-in'),f.checkin)+fact(tr('Carousel'),f.carousel)+'</div>';
+    (f.actual&&f.est&&f.est!==f.actual?fact(tr('Estimated'),stamp(f.est)):'')+fact(tr('Gate'),f.gate)+fact(tr('Check-in counter'),f.checkin)+fact(tr('Carousel'),f.carousel)+'</div>';
   const active=windowNow();
   const duties=(active.two?[active.one,active.two]:[active]).filter(win=>included(f,win)).map(win=>dutyLabel(win.d));
   d.querySelector('.settings').insertAdjacentHTML('beforeend',fact(tr('Included in'),duties.join(' / ')));

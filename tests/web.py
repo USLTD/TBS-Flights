@@ -252,6 +252,23 @@ with sync_playwright() as pw:
     assert page.locator('.flight').count()==6
     page.set_viewport_size({'width':320,'height':660})
     assert page.evaluate('document.documentElement.scrollWidth<=320')
+    assert page.evaluate("""async()=>{
+      const {config,validate,quiet,spreadsheet}=await import('./duty.js');
+      const {parse,changes,shouldAlert,spans}=await import('./data.js');
+      const p={startMin:590,lastMin:590,lead:137,refreshMin:2,arrival:45,muteFrom:1380,muteTo:420,retention:0,load:80,density:'compact'};
+      const r={sector:1,mine:4,away:0,first:'',last:'',anchor:'2026-12-17'};
+      const data=config(p,r,{'D:SHJ':100});
+      if(validate(data).settings.lead!==137)return false;
+      data.settings.lead=0;
+      try{validate(data);return false}catch{}
+      const t=parse("17.12.2026 00:01");
+      if(!quiet(p,t)||quiet(p,parse("17.12.2026 07:00")))return false;
+      if(!spans({arr:true,t,state:'time'},p,t+40*60000,t+60*60000))return false;
+      const before={t,actual:null,est:null},f={t,est:t+900000,actual:t+600000};
+      const fields=changes(before,f);
+      return shouldAlert(fields,{delay:15,actualDelay:12},f)&&!shouldAlert(fields,{delay:16,actualDelay:12},f)&&shouldAlert(fields,{delay:16,actualDelay:10},f)
+        &&spreadsheet([['=1+2']],false).includes("'=1+2");
+    }""")
     assert 'Sector 4' in page.locator('#shift button').first.inner_text()
     assert 'Sector 1' in page.locator('#shift button').last.inner_text()
     page.click('#calendar')

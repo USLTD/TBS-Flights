@@ -5,6 +5,11 @@ final class Ui {
     static String tr(String s){
         if(!ka)return s;
         switch(s){
+            case "No flights published": return "რეისები არ გამოქვეყნებულა";
+            case "Shared active flights": return "საერთო აქტიური რეისები";
+            case "Include finished, cancelled, diverted and gate closed": return "დასრულებული, გაუქმებული, გადამისამართებული და დახურული გასასვლელის მქონე რეისების ჩვენება";
+            case "Check-in counter": return "რეგისტრაციის დახლი";
+
             case "Arrival activity (min)": return "ჩამოფრენის შემდეგ (წთ)";
             case "Refresh and alerts": return "განახლება და შეტყობინებები";
             case "Refresh interval (min)": return "განახლების ინტერვალი (წთ)";
