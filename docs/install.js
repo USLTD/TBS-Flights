@@ -43,20 +43,51 @@ export function offlineStatus(){
   $('prepare').disabled=saving||!navigator.onLine;
   $('prepare').textContent=saving?tr('Saving…'):!navigator.onLine?tr('Offline'):shifts.every(Boolean)?tr('Refresh both duties'):tr('Save both duties offline');
 }
+let registration,checking=false;
+function updateState(label){
+  const ready=!$('upgrade').hidden;
+  $('checkApp').textContent=tr(ready?'Reload':'Check for updates');
+  $('checkApp').disabled=checking||(!ready&&(!registration||!navigator.onLine));
+  $('appState').textContent=tr(ready?'Update available':!navigator.onLine?'Offline':label||'');
+}
+async function checkApp(){
+  if(!$('upgrade').hidden){location.reload();return}
+  if(!registration||checking||!navigator.onLine)return;
+  checking=true;updateState('Checking for updates…');
+  let label='Update check failed';
+  try{
+    await registration.update();
+    const worker=registration.installing||registration.waiting;
+    if(worker)await new Promise(resolve=>{
+      const done=()=>{clearTimeout(timer);worker.removeEventListener('statechange',onstate);resolve()};
+      const onstate=()=>{if(['activated','redundant'].includes(worker.state))done()};
+      const timer=setTimeout(done,12000);
+      worker.addEventListener('statechange',onstate);onstate();
+    });
+    if(!worker||worker.state==='activated')label='Up to date';
+  }catch{}
+  finally{checking=false;updateState(label)}
+}
 async function register(){
+  $('checkApp').onclick=checkApp;
+  updateState('Preparing…');
+  for(const type of ['offline','online'])addEventListener(type,()=>updateState());
+
   if(!isSecureContext||!navigator.serviceWorker||!window.caches){
-    workerState='Unavailable';offlineStatus();return;
+    workerState='Unavailable';offlineStatus();updateState(workerState);return;
   }
   $('reload').onclick=()=>location.reload();
   const sw=navigator.serviceWorker;
   let controlled=!!sw.controller;
   sw.addEventListener('controllerchange',()=>{
     if(controlled)$('upgrade').hidden=false;
-    controlled=true;
+    controlled=true;updateState();
   });
   try{
-    await sw.register('./sw.js',{updateViaCache:'none'});
-    const registration=await sw.ready;
+    const existing=await sw.getRegistration();
+    if(!existing||navigator.onLine)try{await sw.register('./sw.js',{updateViaCache:'none'})}catch(e){if(!existing)throw e}
+    registration=await sw.ready;
+    updateState();
     const check=()=>{if(navigator.onLine&&!document.hidden)registration.update().catch(()=>{})};
     setInterval(check,3600000);
     addEventListener('online',check);
@@ -65,7 +96,7 @@ async function register(){
     channel.port1.onmessage=e=>{workerState=e.data?'Ready':'Incomplete';offlineStatus();channel.port1.close()};
     registration.active.postMessage('check-shell',[channel.port2]);
     setTimeout(()=>{if(workerState==='Preparing…'){workerState='Reload to check';offlineStatus()}},6000);
-  }catch{workerState='Unavailable';offlineStatus()}
+  }catch{workerState='Unavailable';offlineStatus();updateState(workerState)}
 }
 export function setup(read,prepare){
   readShifts=read;

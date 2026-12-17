@@ -1,4 +1,50 @@
 const words={
+  "By hour": "საათებად",
+  "2 duties": "2 მორიგეობა",
+  "1 duty": "1 მორიგეობა",
+  "Use 24-hour time (HH:mm).": "გამოიყენეთ 24-საათიანი ფორმატი (სს:წწ).",
+  "Search": "ძებნა",
+  "Open alert settings": "შეტყობინებების პარამეტრების გახსნა",
+  "More options": "სხვა პარამეტრები",
+  "Estimated opening": "სავარაუდო გახსნა",
+  "Saved status": "შენახული სტატუსი",
+  "Network unavailable": "ქსელი მიუწვდომელია",
+  "Flights are updated while the app is open.": "რეისები ახლდება აპის გახსნისას.",
+  "Due now": "ახლა",
+  "In": "დარჩა",
+  "Past": "გავიდა",
+  "h": "სთ",
+  "m": "წთ",
+  "d": "დღე",
+  "Last report": "ბოლო ცნობა",
+  "Times keep updating. Status and gate are from the last sync.": "დრო ახლდება. სტატუსი და გასასვლელი ბოლო განახლების დროინდელია.",
+  "Try again when connected.": "სცადეთ ხელახლა ინტერნეტთან დაკავშირების შემდეგ.",
+  "Notifications on": "შეტყობინებები ჩართულია",
+  "Notifications off": "შეტყობინებები გამორთულია",
+  "Enable notifications": "შეტყობინებების ჩართვა",
+  "Notification settings": "შეტყობინებების პარამეტრები",
+  "Flight alerts blocked": "რეისების შეტყობინებები დაბლოკილია",
+  "Allow notifications in site settings.": "დაუშვით შეტყობინებები საიტის პარამეტრებში.",
+  "Alerts are checked while this app is open and online.": "შეტყობინებების შემოწმებას სჭირდება გახსნილი აპი და ინტერნეტი.",
+  "Save pins and view changes even with notifications off.": "შეტყობინებების გამორთვის შემთხვევაშიც შეგიძლიათ რეისების მიმაგრება და ცვლილებების ნახვა.",
+  "Add to Home Screen to enable notifications.": "შეტყობინებების ჩასართავად დაამატეთ მთავარ ეკრანზე.",
+  "Updates": "განახლებები",
+  "Check for updates": "განახლებების შემოწმება",
+  "Up to date": "უახლესი ვერსიაა",
+  "Update check failed": "განახლებების შემოწმება ვერ მოხერხდა",
+  "Web app": "ვებაპი",
+  "Est.": "სავ.",
+  "Sched.": "გეგმა",
+  "Selected flights": "არჩეული რეისები",
+  "Summary": "შეჯამება",
+  "More": "მეტი",
+  "Flight details": "რეისის დეტალები",
+  "More actions": "სხვა მოქმედებები",
+  "Download failed": "ჩამოტვირთვა ვერ მოხერხდა",
+  "Check your connection and try again.": "შეამოწმეთ კავშირი და სცადეთ ხელახლა.",
+  "The APK could not be verified.": "APK-ის გადამოწმება ვერ მოხერხდა.",
+  "No stable release available": "სტაბილური ვერსია ჯერ არ გამოქვეყნებულა",
+  "Last checked": "ბოლო შემოწმება",
   "No flights published": "რეისები არ გამოქვეყნებულა",
   "Shared active flights": "საერთო აქტიური რეისები",
   "Include finished, cancelled, diverted and gate closed": "დასრულებული, გაუქმებული, გადამისამართებული და დახურული გასასვლელის მქონე რეისების ჩვენება",
@@ -341,4 +387,19 @@ if(ka){
   for(const el of document.querySelectorAll('[aria-label],[placeholder]')){
     for(const a of ['aria-label','placeholder'])if(el.hasAttribute(a))el.setAttribute(a,tr(el.getAttribute(a)));
   }
+}
+
+export function duration(minutes){
+  let n=Math.abs(Math.trunc(minutes));
+  const units=[];
+  if(n>=1440)units.push(Math.floor(n/1440)+tr('d'));
+  n%=1440;
+  if(n>=60)units.push(Math.floor(n/60)+tr('h'));
+  if(n%60||!units.length)units.push(n%60+tr('m'));
+  return units.join(' ');
+}
+export function countdown(at,now){
+  const delta=at-now;
+  const n=Math.ceil(delta/60000);
+  return n===0?tr('Due now'):tr(n<0?'Past':'In')+' '+duration(n);
 }

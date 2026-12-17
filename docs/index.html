@@ -38,31 +38,32 @@
 </section>
 <div id="sticky"><button id="mini" hidden aria-label="Show counts"></button><div id="expanded"><div id="counts"></div><button id="metrics" aria-label="Count details"></button></div><small id="matches" hidden></small></div>
 <section>
-<div class="quick"><button id="outlook">Outlook</button><button id="stars">★</button><button id="groups">Group by hour</button></div>
-<div class="quick"><button id="handover">Two-duty timeline</button><button id="sort">Passenger activity</button><button id="inbox">Changes</button><button id="filters">Filters</button><button id="reports">Report</button></div>
+<div class="quick actions" id="actions">
+<button id="outlook">Outlook</button><button id="stars">★</button><button id="groups" aria-label="Group by hour">By hour</button><button id="inbox">Changes</button>
+<button id="handover">2 duties</button><button id="sort">Passenger activity</button><button id="filters">Filters</button><button id="reports">Report</button></div>
 <div id="saved" class="quick"></div>
 <button id="reset" hidden></button>
 <button id="alerts" role="status" hidden></button>
 <nav id="direction" aria-label="Direction"><button>Both</button><button><i data-icon="arrive"></i>ARR</button><button><i data-icon="depart"></i>DEP</button></nav>
-<div class="tools"><label><i data-icon="search"></i><input type="search" placeholder="Flight, airline or city" aria-label="Find flights" id="query"></label><button id="scope"></button></div>
+<div class="tools"><label><i data-icon="search"></i><input type="search" placeholder="Search" aria-label="Find flights" id="query"></label><button id="scope"></button></div>
 </section>
 <div id="pull" hidden>Release to refresh</div>
 <div id="notice" role="status"></div>
 <section id="board" aria-label="Flights"></section>
 </main><article id="paper"></article>
 <button id="jump" hidden>Jump to now</button>
-<dialog id="extra"><div class="bar"><h2></h2><button aria-label="Close"><i data-icon="close"></i></button></div><div class="settings"></div></dialog>
-<dialog id="details"></dialog>
-<dialog id="prefs"><form method="dialog">
-<div class="bar"><h2>Options</h2><button aria-label="Close"><i data-icon="close"></i></button></div>
+<dialog id="extra" aria-labelledby="extraTitle"><div class="bar"><h2 id="extraTitle"></h2><button aria-label="Close"><i data-icon="close"></i></button></div><div class="settings"></div></dialog>
+<dialog id="details" aria-label="Flight details"></dialog>
+<dialog id="prefs" aria-label="Options"><form method="dialog">
+<div class="bar"><h2>Options</h2><button formnovalidate aria-label="Close"><i data-icon="close"></i></button></div>
 <div class="settings">
 <label>Language<select id="language"><option value="en">English</option><option value="ka">ქართული</option></select></label>
 <h3>Tbilisi time</h3>
 <button type="button" id="roster">Sector rotation</button>
 <details><summary>Check-in times</summary>
 <p>ARR uses scheduled time from 10:00 to the next 10:00. DEP includes ongoing check-in and openings through the selected minute tomorrow.</p>
-<label>Active from<input type="time" required id="startMin"></label>
-<label>Last opening (inclusive)<input type="time" required id="lastMin"></label>
+<label>Active from<input type="text" class="clock" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="HH:mm" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" required id="startMin"></label>
+<label>Last opening (inclusive)<input type="text" class="clock" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="HH:mm" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" required id="lastMin"></label>
 <label>Check-in before departure (min)<input id="lead" type="number" min="15" max="360" step="1" required></label>
 <button type="button" id="rules">Airline and destination rules</button></details>
 <details><summary>Row details</summary>
@@ -74,10 +75,12 @@
 <label>Layout<select id="density"><option value="compact">Compact</option><option value="normal">Normal</option><option value="comfortable">Comfortable</option></select></label>
 <label>AMOLED black<input id="black" type="checkbox"></label>
 <details><summary>Refresh and alerts</summary>
+<div class="permission" id="permission" role="status"></div>
+<small>Alerts are checked while this app is open and online.</small>
 <label>Auto refresh<input id="auto" type="checkbox"></label>
 <label>Refresh interval (min)<input id="refreshMin" type="number" min="1" max="60" required></label>
-<label>Quiet from<input id="muteFrom" type="time" required></label>
-<label>Quiet until<input id="muteTo" type="time" required></label>
+<label>Quiet from<input id="muteFrom" type="text" class="clock" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="HH:mm" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" required></label>
+<label>Quiet until<input id="muteTo" type="text" class="clock" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="HH:mm" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" required></label>
 <small>Equal times disable quiet hours. Changes are still recorded.</small>
 <label>In-app sound<select id="tone"><option value="0">None</option><option value="440">440 Hz</option><option value="660">660 Hz</option><option value="880">880 Hz</option></select></label>
 </details>
@@ -91,12 +94,14 @@
 <input type="file" id="file" accept=".json,application/json" hidden>
 </details>
 <label>Summary only<input type="checkbox" id="summary"></label>
-<label>Airline name or code<input id="air" type="text"></label>
+<details><summary>Filters</summary><label>Airline name or code<input id="air" type="text"></label>
 <label>Airport or city<input id="city" type="text"></label>
 <label>Flight number<input id="flight" type="text"></label>
-<button id="clear" type="button">Clear filters</button>
+<button id="clear" type="button">Clear filters</button></details>
 <a id="nativeLink" hidden href="https://github.com/USLTD/TBS-Flights/releases">TBS Flights for Android</a>
 <button id="manage" type="button"><i data-icon="update"></i> Install &amp; offline access</button>
+<button id="checkApp" type="button">Check for updates</button>
+<small id="appState" role="status"></small>
 <button class="primary">Done</button>
 </div></form></dialog>
 <dialog id="setup" aria-labelledby="setupTitle"><form method="dialog">
@@ -113,6 +118,8 @@
 <button class="primary" id="prepare" type="button">Save both duties offline</button>
 <p id="result" role="status"></p>
 </div></form></dialog>
-<dialog id="info"><form method="dialog" class="settings"><h2>Flight data</h2><p id="infoText"></p><div id="chart"></div><button class="primary">Close</button></form></dialog>
+<dialog id="info" aria-labelledby="infoTitle"><form method="dialog">
+<div class="bar"><h2 id="infoTitle">Flight data</h2><button aria-label="Close"><i data-icon="close"></i></button></div>
+<div class="settings"><div id="infoText"></div><div id="chart"></div><button class="primary">Close</button></div></form></dialog>
 <script type="module" src="./app.js"></script>
 </body></html>

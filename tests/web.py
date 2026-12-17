@@ -131,8 +131,16 @@ with sync_playwright() as pw:
     assert page.is_hidden('#setup')
     assert page.evaluate("window.prompted")
     assert page.is_hidden('#upgrade')
+    page.click('#options')
+    page.wait_for_selector('#checkApp:enabled')
+    page.click('#checkApp')
+    page.wait_for_function("document.querySelector('#appState').textContent==='Up to date'")
+    page.click('#prefs .primary')
     page.evaluate("navigator.serviceWorker.dispatchEvent(new Event('controllerchange'))")
     assert page.is_visible('#upgrade')
+    page.click('#options')
+    assert page.locator('#checkApp').inner_text()=='Reload'
+    page.click('#prefs .primary')
     page.evaluate("window.dispatchEvent(new Event('appinstalled'))")
     assert page.is_hidden('#install')
     assert page.locator('.flight').count()==8
@@ -154,6 +162,13 @@ with sync_playwright() as pw:
     page.select_option('#density','normal')
     page.click('#prefs .primary')
     capture(page,'board')
+    assert 'In 3h 35m' in page.locator('.flight').first.inner_text()
+    assert page.evaluate('''async()=>{
+      const {countdown,duration}=await import('./lang.js');
+      return duration(-75)==='1h 15m'&&duration(1500)==='1d 1h'&&duration(0)==='0m'&&
+        countdown(10,10)==='Due now'&&countdown(0,60000)==='Past 1m'&&countdown(1,0)==='In 1m';
+    }''')
+    page.click('#direction button:nth-child(2)')
     assert page.locator('#counts .pill').all_text_contents()==['+1']*6
     page.click('[data-status="DEP-boarding"]')
     assert page.locator('.flight').count()==1
@@ -174,6 +189,7 @@ with sync_playwright() as pw:
     page.click('#reset')
     page.locator('.flight').first.click()
     capture(page,'details')
+    assert '+1h 15m' in page.locator('#details').inner_text()
     assert 'Counted as' in page.locator('#details').inner_text()
     page.evaluate("Object.defineProperty(window,'Notification',{value:undefined,configurable:true})")
     page.click('#annotateFlight')
@@ -183,6 +199,28 @@ with sync_playwright() as pw:
     assert 'Night <crew>' in page.locator('#details').inner_text()
     assert '120 (80%)' in page.locator('#details').inner_text()
     page.click('#pin')
+    assert 'Alerts in app only' in page.locator('#pinState').inner_text()
+    page.click('#alarm')
+    assert 'Alerts in app only' in page.locator('#extra').inner_text()
+    page.click('#extra .bar button')
+    page.click('#pin')
+    # Test permission workflows without sending system notifications.
+    page.evaluate('''() => {
+      window.permissionRequests=0;
+      Object.defineProperty(window,'Notification',{configurable:true,value:{
+        permission:'default',requestPermission:async()=>{window.permissionRequests++;return Notification.permission='denied'}
+      }});
+      Object.defineProperty(ServiceWorkerRegistration.prototype,'showNotification',{configurable:true,value:async()=>{}});
+    }''')
+    page.click('#pin')
+    assert page.evaluate('window.permissionRequests')==1
+    assert 'site settings' in page.locator('#pinState').inner_text()
+    capture(page,'denied')
+    page.click('#pin')
+    page.click('#pin')
+    assert page.evaluate('window.permissionRequests')==1
+    page.evaluate("Notification.permission='granted';window.dispatchEvent(new Event('focus'))")
+    assert 'Notifications on' in page.locator('#pinState').inner_text()
     page.click('#close')
     page.click('#reports')
     capture(page,'report')
@@ -283,6 +321,20 @@ with sync_playwright() as pw:
         &&spreadsheet([['=1+2']],false).includes("'=1+2");
     }""")
     capture(page,'offline')
+    assert 'Offline 19:00' in page.locator('#stamp').inner_text()
+    assert 'Saved' in page.locator('.flight').first.inner_text()
+    page.clock.set_fixed_time('2026-12-16T19:00:00Z')
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_function("document.querySelector('.flight').innerText.includes('Past 5m')")
+    assert 'DELAYED' in page.locator('.flight').first.inner_text()
+    assert 'Remaining 2' in page.locator('#counts').inner_text()
+    page.clock.set_fixed_time('2026-12-16T20:01:00Z')
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    assert '16/12 19:00' in page.locator('#stamp').inner_text()
+    assert '16/12 · 16/12' not in page.locator('.day').first.inner_text()
+    capture(page,'midnight')
+    page.clock.set_fixed_time('2026-12-16T15:00:00Z')
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     assert 'Sector 4' in page.locator('#shift button').first.inner_text()
     assert 'Sector 1' in page.locator('#shift button').last.inner_text()
     page.click('#calendar')
@@ -352,6 +404,11 @@ with sync_playwright() as pw:
     assert '111' not in page.locator('.flight .end').first.inner_text()
     page.click('#options')
     capture(page,'options')
+    assert page.locator('#startMin').input_value()=='09:50'
+    page.fill('#startMin','2460')
+    assert not page.locator('#startMin').evaluate('el=>el.checkValidity()')
+    page.fill('#startMin','0950')
+    assert page.locator('#startMin').input_value()=='09:50'
     page.select_option('#density','compact')
     page.check('#black')
     page.fill('#lead','180')
@@ -367,6 +424,15 @@ with sync_playwright() as pw:
     for width in (320,360,390,768):
         page.set_viewport_size(dict(width=width,height=740))
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    page.set_viewport_size(dict(width=360,height=780))
     capture(page,'georgian')
+    for width in (320,390,600):
+        page.set_viewport_size(dict(width=width,height=700))
+        for opener,dialog,close in [('.flight','#details','#close'),('#calendar','#extra','#extra .bar button'),('#options','#prefs','#prefs .bar button'),('#outlook','#info','#info .bar button')]:
+            page.locator(opener).first.click()
+            assert page.locator(dialog).evaluate("el=>el.scrollWidth<=el.clientWidth+1"),(width,dialog)
+            if width==320:capture(page,'ka-'+dialog[1:])
+            page.click(close)
+    print('PASS offline clock transitions, notifications, update checks and Georgian dialogs',flush=True)
     assert not errors,errors
     browser.close()
