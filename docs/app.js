@@ -19,7 +19,7 @@ const prefs={showGate:true,showEta:true,showCheck:false,showBags:false,lead:120,
 let snapshots=read('schedules',[]),error='',busy=false,controller,shown=[],requested='',lastTry=0;
 const journal=read('journal',[]),rules=read('leads',{}),alertsFor=read('alerts',{}),saved=read('filters',[]);
 let handover=false,shared=false,preset=null,bar=null,bars=[],activitySort=prefs.activitySort!==false;
-const orderTime=f=>activitySort?activity(f,windowNow()):f.t;
+const orderTime=f=>activitySort?activity(f,{rules,defaultMin:prefs.lead}):f.t;
 const heading=t=>date(t)===date(Date.now())?tr('Today'):date(t)===date(Date.now()+86400000)?tr('Tomorrow'):date(t);
 function range(now,next){
   const w=period(now,next,prefs.startMin,prefs.endMin,Math.max(prefs.lead,...Object.values(rules)));
@@ -54,12 +54,13 @@ function panel(title,html){
 const button=(id,name)=>'<button id="'+id+'">'+tr(name)+'</button>';
 const check=(id,label,on)=>'<label>'+tr(label)+'<input type="checkbox" id="'+id+'" '+(on?'checked':'')+'></label>';
 const field=(id,label,value)=>'<label>'+tr(label)+'<input type="number" min="0" max="1440" id="'+id+'" value="'+Number(value||0)+'"></label>';
-function history(key){
-  const events=journal.filter(e=>!key||e.key===key);
-  panel(tr(key?'History':'Changes'),(events.some(e=>!e.read)?button('mark','Mark all read'):'')+
+function history(key,all=!!key){
+  const events=journal.filter(e=>(!key||e.key===key)&&(all||!e.read));
+  panel(tr(key?'History':'Changes'),(key?'':button('toggleLog',all?'Unread':'History'))+(events.some(e=>!e.read)?button('mark','Mark all read'):'')+
     (events.map((e,i)=>'<section class="event"><b>'+esc(e.num)+' · '+stamp(e.at)+'</b><div>'+esc(desc(e.fields))+'</div>'+
       (e.read?'':'<button data-read="'+i+'">'+tr('Mark read')+'</button>')+'</section>').join('')||tr('No changes')));
-  const mark=list=>{list.forEach(e=>e.read=true);save('journal',journal);history(key);render()};
+  if($('toggleLog'))$('toggleLog').onclick=()=>history(key,!all);
+  const mark=list=>{list.forEach(e=>e.read=true);save('journal',journal);history(key,all);render()};
   if($('mark'))$('mark').onclick=()=>mark(events);
   body.querySelectorAll('[data-read]').forEach(b=>b.onclick=()=>mark([events[b.dataset.read]]));
 }
@@ -97,6 +98,7 @@ function passes(f){
     (!preset.q||[f.num,f.route,f.airline,f.city,f.cityKa].join(' ').toLowerCase().includes(preset.q));
 }
 function choose(p){
+  scrollTo(0,0);
   preset=preset===p?null:p;onlyPins=false;badge='';bar=null;folded.clear();
   prefs.direction=0;$('query').value='';change();
 }
@@ -147,7 +149,7 @@ $('handover').onclick=()=>{handover=!handover;shared=false;bar=null;folded.clear
 $('sort').onclick=()=>{prefs.activitySort=activitySort=!activitySort;folded.clear();change()};
 let moving=false,expanded=false,touched=null,pressTimer,skipClick=false;
 function sticky(){
-  const away=scrollY>135;
+  const away=scrollY>135&&$('sticky').getBoundingClientRect().top<=5||scrollY>270;
   if(scrollY<24)expanded=false;
   $('mini').hidden=!away||expanded;
   $('expanded').hidden=!$('mini').hidden;
@@ -157,6 +159,7 @@ addEventListener('scroll',sticky,{passive:true});
 $('mini').onclick=()=>{expanded=true;sticky()};
 $('jump').onclick=()=>{
   const now=Date.now();
+  if(!shown.length)return;
   const best=shown.reduce((x,y)=>Math.abs(orderTime(x)-now)<=Math.abs(orderTime(y)-now)?x:y);
   folded.delete(hourKey(best));render();
   const node=$('board').querySelector('[data-row="'+shown.indexOf(best)+'"]');
@@ -193,7 +196,15 @@ $('board').onpointerdown=e=>{
   pressTimer=setTimeout(()=>{skipClick=true;quick(shown[node.dataset.row])},530);
 };
 $('board').onpointermove=e=>{if(touched&&Math.hypot(touched.x-e.clientX,touched.y-e.clientY)>10)clearTimeout(pressTimer)};
-for(const ev of ['pointerup','pointercancel'])addEventListener(ev,()=>{clearTimeout(pressTimer);if(moving){moving=false;const a=anchor();touched=null;render();restore(a)}else touched=null});
+for(const ev of ['pointerup','pointercancel'])addEventListener(ev,()=>{
+  clearTimeout(pressTimer);
+  const keep=moving?anchor():null;
+  touched=null;
+  if(moving){
+    moving=false;
+    requestAnimationFrame(()=>{render();restore(keep)});
+  }
+});
 $('board').oncontextmenu=e=>{if(e.target.closest('.flight'))e.preventDefault()};
 const city=f=>ka&&f.cityKa?f.cityKa:f.city;
 function cached(w,list=snapshots){
@@ -230,12 +241,13 @@ function summary(rows){
   $('counts').innerHTML=group('Remaining',list,'')+(group('ARR',list.filter(f=>f.arr),'ARR'))+(group('DEP',list.filter(f=>!f.arr),'DEP'));
   $('metrics').innerHTML=['total','done','cancel','divert'].map(k=>pill((rows?c[k]:'—')+' '+tr(k),glyph[k]||'list',k)).join('');
 }
-function row(f,i){
+function row(f,i,w){
+  const sharedTag=w.one&&included(f,w.one)&&included(f,w.two)?'<small>'+tr('Shared')+'</small>':'';
   const left=Math.ceil(((f.est||f.t)-Date.now())/60000);
   const eta=prefs.showEta&&open(f)&&!f.actual&&left>0?'<small>−'+left+' '+tr('min')+'</small>':'';
   const changes=f.delta?.length?'<small class="change">↻ '+esc(desc(f.delta))+'</small>':'';
   return '<button class="flight" data-row="'+i+'"><span class="tile '+dir(f)+'">'+mark(f)+'<span>'+icon(f.arr?'arrive':'depart')+tr(dir(f))+'</span></span>'+
-    '<span class="main"><b>'+(pins.has(f.key)?'★ ':'')+esc(f.num)+' <span class="'+dir(f)+'">'+esc(f.route)+'</span></b>'+status(f)+changes+'</span>'+
+    '<span class="main"><b>'+(pins.has(f.key)?'★ ':'')+esc(f.num)+' <span class="'+dir(f)+'">'+esc(f.route)+'</span></b>'+status(f)+sharedTag+changes+'</span>'+
     '<span class="end">'+(activitySort&&!f.arr?'<small>'+tr('Opening')+'</small>':'')+clock(orderTime(f))+(orderTime(f)!==f.t?'<small>'+tr('Scheduled')+' '+(date(orderTime(f))===date(f.t)?clock(f.t):stamp(f.t))+'</small>':'')+eta+'<span class="meta">'+(f.est&&f.est!==orderTime(f)&&f.est!==f.t?pill(clock(f.est),'clock',f.est>f.t?'delay':''):'')+
     (prefs.showCheck&&f.checkin?pill(f.checkin,'counter',''):'')+(prefs.showBags&&f.carousel?pill(tr('Carousel')+' '+f.carousel,'list',''):'')+(prefs.showGate&&f.gate?pill(f.gate,'gate','',tr('Gate')+' '+f.gate):'')+'</span></span></button>';
 }
@@ -276,10 +288,10 @@ function render(){
   if(prefs.groups)for(const f of shown)buckets.set(hourKey(f),(buckets.get(hourKey(f))||0)+1);
   $('board').innerHTML=shown.map((f,i)=>{
     const day=i&&date(orderTime(shown[i-1]))===date(orderTime(f))?'':'<div class="day">'+heading(orderTime(f))+' · '+date(orderTime(f))+'</div>';
-    if(!prefs.groups)return day+row(f,i);
+    if(!prefs.groups)return day+row(f,i,w);
     const h=hourKey(f),closed=folded.has(h);
     const title=i&&hourKey(shown[i-1])===h?'':'<button class="hour" data-hour="'+h+'" aria-expanded="'+!closed+'">'+(closed?'▸':'▾')+' '+h.slice(-5)+' · '+buckets.get(h)+'</button>';
-    return day+title+(closed?'':row(f,i));
+    return day+title+(closed?'':row(f,i,w));
   }).join('');
   sticky();restore(keep);
   $('notice').textContent=!s?(offline?tr('No saved schedule for this shift. Connect to load it.'):error?tr('Refresh failed')+' · '+error: tr('Loading flights…')):
@@ -297,7 +309,7 @@ function remember(w,rows){
     f.delta=changes(old,f);
     if(f.delta.length)journal.unshift({key:f.key,num:f.num,at:Date.now(),fields:f.delta,read:false});
     if(f.delta.length&&pins.has(f.key)&&shouldAlert(f.delta,alertsFor[f.key],f)){
-      const message=f.num+' · '+desc(f.delta);
+      const message=f.num+' · '+desc(f.delta.filter(field=>shouldAlert([field],alertsFor[f.key],f)));
       alerts.push(message);
       if(window.Notification?.permission==='granted'&&navigator.serviceWorker){
         navigator.serviceWorker.ready.then(r=>r.showNotification('TBS Flights',{body:message,tag:f.key,icon:'./icon-192.png'})).catch(()=>{});

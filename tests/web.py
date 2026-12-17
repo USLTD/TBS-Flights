@@ -244,6 +244,37 @@ with sync_playwright() as pw:
     page.click('#close')
     page.click('#shift button:first-child')
     assert page.locator('.flight').count()==6
+    # Both cached shifts work without a network, including saved filters and overrides.
+    page.click('#handover')
+    assert page.locator('.flight').count()==12
+    page.click('#shared')
+    assert page.locator('.flight').count()==0
+    page.click('#handover')
+    page.click('#filters')
+    page.fill('#fname','Late')
+    page.check('#late')
+    page.select_option('#fdir',index=2)
+    page.click('#create')
+    assert page.locator('.flight').count()==6
+    page.click('#reset')
+    page.click('[data-preset="0"]')
+    assert page.locator('.flight').count()==6
+    page.click('#reset')
+    page.click('#options')
+    page.click('#rules')
+    page.select_option('#kind','A')
+    page.fill('#code','G9')
+    page.fill('#minutes','90')
+    page.click('#put')
+    assert '19:50' in page.locator('.flight').first.inner_text()
+    page.fill('#code','SHJ')
+    page.fill('#minutes','150')
+    page.click('#put')
+    assert '18:50' in page.locator('.flight').first.inner_text()
+    page.click('#extra .bar button')
+    page.uncheck('#showGate')
+    page.click('#prefs .primary')
+    assert '111' not in page.locator('.flight .end').first.inner_text()
     page.click('#options')
     page.select_option('#density','compact')
     page.check('#black')
