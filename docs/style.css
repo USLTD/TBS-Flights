@@ -211,3 +211,13 @@ nav button,.quick button,.hour{min-height:var(--control)}
 .slot i{display:block;height:15px;border-radius:3px;background:var(--blue)}
 #saved:empty{display:none}
 #sticky{position:sticky}
+.range #calendar{flex:1;min-width:0;text-align:left;color:var(--blue);padding:3px 0;overflow-wrap:anywhere}
+#duty{font-size:inherit}
+#metrics{width:100%;color:inherit;padding:0;background:transparent}
+#metrics .pill{overflow-wrap:anywhere}
+.boundary{background:var(--navy);color:white;font-weight:700;padding:8px;font-size:13px}
+#extra .settings{display:grid;gap:7px;grid-template-columns:minmax(0,1fr)}
+.settings summary{cursor:pointer;font-weight:650;padding:10px 0;color:var(--blue)}
+.settings input[type=date]{max-width:60%;font:inherit;padding:5px 0;color:inherit;background:var(--bg);border:0}
+#invalid{color:var(--red)}
+#roster{font-weight:600;background:var(--bg);color:var(--blue)}

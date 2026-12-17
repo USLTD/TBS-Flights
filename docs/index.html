@@ -33,13 +33,13 @@
 </div>
 </aside>
 <section class="panel">
-<nav id="shift" aria-label="Shift"><button>Current shift</button><button>Next shift</button></nav>
-<div class="range"><i data-icon="calendar"></i><span id="period"></span><button id="stamp" aria-live="polite">Loading…</button></div>
+<nav id="shift" aria-label="Shift"><button>On duty</button><button>Incoming</button></nav>
+<div class="range"><i data-icon="calendar"></i><button id="calendar" aria-label="Duty calendar"><span id="period"></span><small id="duty"></small> ▾</button><button id="stamp" aria-live="polite">Loading…</button></div>
 </section>
-<div id="sticky"><button id="mini" hidden aria-label="Show counts"></button><div id="expanded"><div id="counts"></div><div id="metrics"></div></div><small id="matches" hidden></small></div>
+<div id="sticky"><button id="mini" hidden aria-label="Show counts"></button><div id="expanded"><div id="counts"></div><button id="metrics" aria-label="Count details"></button></div><small id="matches" hidden></small></div>
 <section>
 <div class="quick"><button id="outlook">Outlook</button><button id="stars">★</button><button id="groups">Group by hour</button></div>
-<div class="quick"><button id="handover">Handover</button><button id="sort">Activity</button><button id="inbox">Changes</button><button id="filters">Filters</button></div>
+<div class="quick"><button id="handover">Two-duty timeline</button><button id="sort">Passenger activity</button><button id="inbox">Changes</button><button id="filters">Filters</button></div>
 <div id="saved" class="quick"></div>
 <button id="reset" hidden></button>
 <button id="alerts" role="status" hidden></button>
@@ -58,10 +58,13 @@
 <div class="settings">
 <label>Language<select id="language"><option value="en">English</option><option value="ka">ქართული</option></select></label>
 <h3>Tbilisi time</h3>
-<label>Start<input type="time" required id="startMin"></label>
-<label>End tomorrow<input type="time" required id="endMin"></label>
-<label>Check-in lead (min)<input id="lead" type="number" min="15" max="360" step="1" required></label>
-<button type="button" id="rules">Lead times</button>
+<button type="button" id="roster">Sector rotation</button>
+<details><summary>Check-in times</summary>
+<p>ARR uses scheduled time from 10:00 to the next 10:00. DEP includes ongoing check-in and openings through the selected minute tomorrow.</p>
+<label>Active from<input type="time" required id="startMin"></label>
+<label>Last opening (inclusive)<input type="time" required id="lastMin"></label>
+<label>Check-in before departure (min)<input id="lead" type="number" min="15" max="360" step="1" required></label>
+<button type="button" id="rules">Airline and destination rules</button></details>
 <details><summary>Row details</summary>
 <label>Check-in<input type="checkbox" id="showCheck"></label>
 <label>Gate<input type="checkbox" id="showGate"></label>
@@ -91,7 +94,7 @@
 </section>
 <h3>Offline access</h3>
 <div id="storage" role="status"></div>
-<button class="primary" id="prepare" type="button">Save both shifts offline</button>
+<button class="primary" id="prepare" type="button">Save both duties offline</button>
 <p id="result" role="status"></p>
 </div></form></dialog>
 <dialog id="info"><form method="dialog" class="settings"><h2>Flight data</h2><p id="infoText"></p><div id="chart"></div><button class="primary">Close</button></form></dialog>

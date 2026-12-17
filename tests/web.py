@@ -236,6 +236,30 @@ with sync_playwright() as pw:
     assert page.locator('.flight').count()==6
     page.set_viewport_size({'width':320,'height':660})
     assert page.evaluate('document.documentElement.scrollWidth<=320')
+    assert 'Sector 4' in page.locator('#shift button').first.inner_text()
+    assert 'Sector 1' in page.locator('#shift button').last.inner_text()
+    page.click('#calendar')
+    assert '20/12 10:00' in page.locator('#mine').inner_text()
+    page.click('#extra .bar button')
+    assert page.evaluate("""async()=>{
+      const {period,sectorAt,dutyDate,parse,included,nextDuty,DAY}=await import('./data.js');
+      const t=parse("17.12.2026 09:59"),a=period(t,false),b=period(t,true);
+      if(a.end!==t+60000||b.start!==a.end||period(t+60000,false).start!==b.start)return false;
+      for(const minutes of [15,120,180,360]){
+        const w=period(t,false,590,590,minutes),f={arr:false,t:parse("17.12.2026 09:50")+minutes*60000};
+        if(!included(f,w)||!included(f,b)||included({...f,t:f.t+60000},w))return false;
+      }
+      const d=dutyDate(t+60000);
+      for(let away=1;away<=4;away++){
+        const r={sector:1,anchor:'2026-12-17',mine:away,away,first:'2026-12-21',last:'2027-01-19'};
+        for(let i=4;i<34;i++){
+          const cur=sectorAt(d+i*DAY,r);
+          if(cur===away||i>=7&&cur!==sectorAt(d+(i-3)*DAY,r))return false;
+        }
+        if(nextDuty(d+3*DAY,r)<d+34*DAY)return false;
+      }
+      return true;
+    }""")
     page.click('#shift button:last-child')
     assert page.locator('.flight').count()==6
     assert 'Tomorrow' in page.locator('.day').first.inner_text()
@@ -247,6 +271,7 @@ with sync_playwright() as pw:
     # Both cached shifts work without a network, including saved filters and overrides.
     page.click('#handover')
     assert page.locator('.flight').count()==12
+    assert page.locator('.boundary').count()==2
     page.click('#shared')
     assert page.locator('.flight').count()==0
     page.click('#handover')
@@ -261,6 +286,7 @@ with sync_playwright() as pw:
     assert page.locator('.flight').count()==6
     page.click('#reset')
     page.click('#options')
+    page.locator('#prefs summary').first.click()
     page.click('#rules')
     page.select_option('#kind','A')
     page.fill('#code','G9')
@@ -272,7 +298,7 @@ with sync_playwright() as pw:
     page.click('#put')
     assert '18:50' in page.locator('.flight').first.inner_text()
     page.click('#extra .bar button')
-    page.click('#prefs summary')
+    page.locator('#prefs summary').last.click()
     page.uncheck('#showGate')
     page.click('#prefs .primary')
     assert '111' not in page.locator('.flight .end').first.inner_text()
@@ -281,10 +307,10 @@ with sync_playwright() as pw:
     page.check('#black')
     page.fill('#lead','180')
     page.fill('#startMin','10:15')
-    page.fill('#endMin','10:45')
+    page.fill('#lastMin','10:45')
     page.select_option('#language','ka')
     page.wait_for_selector('html[lang=ka] .flight')
-    assert page.locator('#period').inner_text()=='16/12 10:15 → 17/12 10:45'
+    assert page.locator('#period').inner_text()=='16/12 10:00 → 17/12 10:00'
     assert 'დარჩა' in page.locator('#counts').inner_text()
     assert 'იგვიანებს' in page.locator('.flight').first.inner_text()
     assert page.locator('html.black[data-density=compact]').count()==1

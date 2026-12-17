@@ -12,18 +12,37 @@ export function parse(s){
   const [,d,mo,y,h,min,sec]=m,t=Date.UTC(+y,mo-1,+d,+h,+min,+(sec||0))-offset;
   return date(t,true)+' '+clock(t)===m[0].slice(0,16)?t:null;
 }
-export function period(now,next,startMin=590,endMin=660,minutes=120){
-  const lead=minutes*60000;
-  const today=Math.floor((now+offset)/day)*day-offset;
-  const change=today+startMin*60000,finish=today+endMin*60000;
-  const morning=now<change&&now<finish,shift=next&&!morning?day:0;
-  const start=morning&&!next?now:change+shift;
-  const end=morning&&!next?finish:finish+day+shift;
-  const from=date(start,true),to=date(end+lead-1,true);
-  return {start,end,from,to,lead,key:from+'_'+to};
+export const DAY=day,exchange=10*hour;
+export const midnight=t=>Math.floor((t+offset)/day)*day-offset;
+export const dutyDate=t=>midnight(t-exchange);
+export const iso=t=>new Date(t+offset).toISOString().slice(0,10);
+export const fromISO=s=>s?parse(s.split('-').reverse().join('.')+' 00:00'):null;
+export function sectorAt(d,p){
+  const anchor=fromISO(p.anchor),first=fromISO(p.first),last=fromISO(p.last),away=p.away;
+  const normal=t=>1+(((t-anchor)/day+p.sector-1)%4+4)%4;
+  if(!away||d<first||!first||!last||first<=anchor||last<first)return normal(d);
+  function step(i){const n=i%4+1;return n===away?n%4+1:n}
+  let active=step(normal(first-day));
+  for(let n=((Math.min(d,last)-first)/day)%3;n>0;n--)active=step(active);
+  return 1+(active-1+Math.max(0,(d-last)/day))%4;
+}
+export function nextDuty(d,p){
+  const first=fromISO(p.first),last=fromISO(p.last);
+  let t=d+day;
+  while(sectorAt(t,p)!==p.mine)t=p.mine===p.away&&t>=first&&t<=last?last+day:t+day;
+  return t;
+}
+export function period(now,next,startMin=590,endMin=590,minutes=120,fixed=null){
+  const lead=minutes*60000,d=fixed??dutyDate(now)+(next?day:0);
+  const start=d+exchange,end=start+day,handling=d+startMin*60000;
+  // Compare the full advertised minute, so 09:50 qualifies and 09:51 does not.
+  const lastOpening=d+day+(endMin+1)*60000,queryEnd=Math.max(end,lastOpening+lead);
+  const from=date(d,true),to=date(queryEnd-1,true);
+  return {start,end,d,handling,lastOpening,queryEnd,from,to,lead,key:from+'_'+to};
 }
 export function included(f,w){
-  return f.arr?f.t>=w.start&&f.t<w.end:activity(f,w)<w.end&&Math.max(f.t,f.est||0)>w.start;
+  if(w.one)return included(f,w.one)||included(f,w.two);
+  return f.arr?f.t>=w.start&&f.t<w.end:activity(f,w)<w.lastOpening&&Math.max(f.t,f.est||0)>w.handling;
 }
 export function state(remark,arr){
   const s=remark.trim().toUpperCase().replace(/\s+/g,' ');
@@ -89,10 +108,10 @@ export function outlook(rows,w,now){
     if(f.actual||!included(f,w)||!open(f))continue;
     const eta=f.est||f.t,first=activity(f,w);
     const last=f.arr?eta+1800000:Math.max(eta,f.t);
-    if(!f.arr&&['time','delay','other'].includes(f.state)&&first>now&&first>=w.start){
+    if(!f.arr&&['time','delay','other'].includes(f.state)&&first>now&&first>=w.handling){
       for(let i=0;i<3;i++)if(first-now<=(i+1)*1800000)openings[i]++;
     }
-    const a=Math.max(first,now,w.start),b=Math.min(last,w.end);
+    const a=Math.max(first,now,Math.min(w.handling,w.start)),b=Math.min(last,w.end);
     if(a<b){edge(a,1);edge(b,-1)}
   }
   let peak=0,start,end,prev,active=0;
@@ -122,7 +141,7 @@ export function spans(f,w,a,b){
   return open(f)&&!f.actual&&start<b&&end>a;
 }
 export function slots(rows,w,now){
-  const result=[],half=1800000,begin=Math.max(now,w.start);
+  const result=[],half=1800000,begin=Math.max(now,Math.min(w.handling,w.start));
   for(let t=Math.floor(begin/half)*half;t<w.end;t+=half){
     const start=Math.max(begin,t),end=Math.min(w.end,t+half);
     result.push({start,end,rows:rows.filter(f=>spans(f,w,start,end))});

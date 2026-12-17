@@ -33,7 +33,7 @@ standalone.addEventListener('change',updateGuide);
 export function offlineStatus(){
   if(!readShifts)return;
   const shifts=readShifts();
-  const rows=[['App files',workerState],['Current shift',shifts[0]],['Next shift',shifts[1]]];
+  const rows=[['App files',workerState],['On duty',shifts[0]],['Incoming',shifts[1]]];
   $('storage').replaceChildren(...rows.map(([label,value])=>{
     const row=document.createElement('div'),state=document.createElement('b');
     state.textContent=tr(value||'Not saved');
@@ -41,7 +41,7 @@ export function offlineStatus(){
     row.append(tr(label),state);return row;
   }));
   $('prepare').disabled=saving||!navigator.onLine;
-  $('prepare').textContent=saving?tr('Saving…'):!navigator.onLine?tr('Offline'):shifts.every(Boolean)?tr('Refresh both shifts'):tr('Save both shifts offline');
+  $('prepare').textContent=saving?tr('Saving…'):!navigator.onLine?tr('Offline'):shifts.every(Boolean)?tr('Refresh both duties'):tr('Save both duties offline');
 }
 async function register(){
   if(!isSecureContext||!navigator.serviceWorker||!window.caches){

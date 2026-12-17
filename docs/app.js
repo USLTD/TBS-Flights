@@ -1,7 +1,7 @@
 import {ka,tr} from './lang.js';
 import {setup,offlineStatus} from './install.js';
 import {paths} from './icons.js';
-import {outlook,activity,spans,slots,changes,shouldAlert,period,flights,open,included,counts,stamp,clock,date} from './data.js';
+import {dutyDate,sectorAt,nextDuty,exchange,iso,fromISO,DAY,outlook,activity,spans,slots,changes,shouldAlert,period,flights,open,included,counts,stamp,clock,date} from './data.js';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const icon=name=>'<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="'+(name==='plane'?'currentColor':'none')+'">'+paths[name].map(d=>'<path d="'+d+'"/>').join('')+'</svg>';
@@ -15,22 +15,69 @@ document.addEventListener('error',e=>{if(e.target instanceof HTMLImageElement)e.
 let writable=true;
 function read(k,fallback){try{return JSON.parse(localStorage.getItem('tbs.v1.'+k))??fallback}catch{return fallback}}
 function save(k,v){try{localStorage.setItem('tbs.v1.'+k,JSON.stringify(v))}catch{writable=false}}
-const prefs={showGate:true,showEta:true,showCheck:false,showBags:false,lead:120,density:"normal",black:false,groups:false,startMin:590,endMin:660,shift:0,direction:0,all:false,auto:true,summary:false,air:'',city:'',flight:'',...read('settings',{})};
+const prefs={showGate:true,showEta:true,showCheck:false,showBags:false,lead:120,density:"normal",black:false,groups:false,arrival:30,startMin:590,lastMin:590,shift:0,direction:0,all:false,auto:true,summary:false,air:'',city:'',flight:'',...read('settings',{})};
 let snapshots=read('schedules',[]),error='',busy=false,controller,shown=[],requested='',lastTry=0;
 const journal=read('journal',[]),rules=read('leads',{}),alertsFor=read('alerts',{}),saved=read('filters',[]);
 let handover=false,shared=false,preset=null,bar=null,bars=[],activitySort=prefs.activitySort!==false;
 const orderTime=f=>activitySort?activity(f,{rules,defaultMin:prefs.lead}):f.t;
 const heading=t=>date(t)===date(Date.now())?tr('Today'):date(t)===date(Date.now()+86400000)?tr('Tomorrow'):date(t);
-function range(now,next){
-  const w=period(now,next,prefs.startMin,prefs.endMin,Math.max(prefs.lead,...Object.values(rules)));
-  return {...w,rules,defaultMin:prefs.lead};
+// An incoming selection becomes the on-duty view at exchange. A calendar
+// selection stays on the requested date even when that date has passed.
+const rota=read('roster',{anchor:'2026-12-17',sector:1,mine:4,away:0,first:'',last:''});
+let calendarDate=null;
+const dutyName=d=>tr('Sector')+' '+sectorAt(d,rota);
+const dutyLabel=d=>dutyName(d)+' · '+stamp(d+exchange);
+function range(now,next,fixed=null){
+  const w=period(now,next,prefs.startMin,prefs.lastMin,Math.max(prefs.lead,...Object.values(rules)),fixed);
+  return {...w,rules,defaultMin:prefs.lead,arrival:prefs.arrival};
 }
 function windowNow(){
-  const now=Date.now();
-  if(!handover)return range(now,prefs.shift===1);
-  const one=range(now,false),two=range(now,true);
-  return {...one,one,two,end:two.end,key:one.key+'+'+two.key};
+  const now=Date.now(),current=dutyDate(now);
+  if(prefs.shift===1&&prefs.incoming!==current+DAY){prefs.shift=0;save('settings',prefs)}
+  const selected=calendarDate??(current+prefs.shift*DAY);
+  if(!handover)return range(now,false,selected);
+  const d=calendarDate??current;
+  const one=range(now,false,d),two=range(now,true,d+DAY);
+  return {...one,one,two,end:two.end,lastOpening:two.lastOpening,key:one.key+'+'+two.key};
 }
+function navigate(date){
+  calendarDate=date;shared=false;bar=null;folded.clear();
+  handover=false;scrollTo(0,0);refresh();
+}
+function calendar(){
+  const today=dutyDate(Date.now()),mine=nextDuty(today,rota);
+  panel(tr('Duty calendar'),'<p>'+tr('On duty changes at 10:00. Incoming is the sector taking over at the next 10:00.')+'</p>'+
+    button('prev','Previous duty')+'<button id="mine">'+tr('My next duty')+' · '+dutyLabel(mine)+'</button>'+
+    '<label>'+tr('Duty start date')+'<input id="chosen" type="date" required min="2000-01-01" max="2099-12-31" value="'+iso(windowNow().d)+'"></label>'+
+    '<b id="preview"></b>'+button('go','Show date')+button('config','Sector rotation'));
+  $('prev').onclick=()=>{extra.close();navigate(windowNow().d-DAY)};
+  $('mine').onclick=()=>{extra.close();navigate(mine)};
+  $('chosen').oninput=()=>{$('preview').textContent=$('chosen').validity.valid?dutyLabel(fromISO($('chosen').value)):''};
+  $('chosen').oninput();
+  $('go').onclick=()=>{if($('chosen').reportValidity()){extra.close();navigate(fromISO($('chosen').value))}};
+  $('config').onclick=editRota;
+}
+function editRota(){
+  const select=(id,name,start=1)=>'<label>'+tr(name)+'<select id="'+id+'">'+[0,1,2,3,4].slice(start).map(i=>
+    '<option value="'+i+'" '+(rota[id]===i?'selected':'')+'>'+(i?tr('Sector')+' '+i:tr('None'))+'</option>').join('')+'</select></label>';
+  const day=(id,name)=>'<label>'+tr(name)+'<input type="date" id="'+id+'" min="2000-01-01" max="2099-12-31" required value="'+esc(rota[id])+'"></label>';
+  panel(tr('Sector rotation'),select('mine','My sector')+day('anchor','Known duty date')+select('sector','Sector starting that day')+
+    '<h3>'+tr('Temporary reassignment')+'</h3>'+select('away','Sector away',0)+
+    '<div id="temporary">'+day('first','First day away')+day('last','Last day away')+'<p>'+tr('The sector returns to rotation after the last day.')+'</p></div>'+
+    '<p id="invalid" role="alert"></p>'+button('apply','Save'));
+  $('away').onchange=()=>$('temporary').hidden=!+$('away').value;
+  $('away').onchange();
+  $('apply').onclick=()=>{
+    const r={};for(const k of ['mine','sector','away'])r[k]=+$(k).value;
+    for(const k of ['anchor','first','last'])r[k]=$(k).value;
+    if(!$('anchor').reportValidity()||r.away&&(!$('first').reportValidity()||!$('last').reportValidity()))return;
+    if(r.away&&(r.first<=r.anchor||r.last<r.first)){$('invalid').textContent=tr('Choose dates after the known duty, in order.');return}
+    Object.assign(rota,r);save('roster',rota);extra.close();render();
+  };
+}
+$('calendar').onclick=calendar;
+$('roster').onclick=editRota;
+$('metrics').onclick=()=>panel(tr('Count details'),'<p>'+tr('Counted includes remaining, completed, cancelled and diverted flights. Check-in open, boarding and last call are separate. Gate closed is excluded.')+'</p><p>'+tr('Active includes remaining flights and the three separate groups.')+'</p>');
 function combine(w){
   const a=cached(w.one),b=cached(w.two);
   if(!a||!b)return;
@@ -75,10 +122,10 @@ function alertOptions(f){
   };
 }
 function editRules(){
-  panel(tr('Lead times'),'<p>'+tr('Destination overrides airline, then the default applies.')+'</p>'+
+  panel(tr('Airline and destination rules'),'<p>'+tr('Destination overrides airline, then the default applies.')+'</p>'+
     Object.entries(rules).map(([key,n])=>'<button data-drop="'+esc(key)+'">'+tr(key[0]==='D'?'Destination':'Airline')+' · '+esc(key.slice(2))+' · '+n+' '+tr('min')+' ×</button>').join('')+
     '<label><select id="kind"><option value="D">'+tr('Destination')+'</option><option value="A">'+tr('Airline')+'</option></select><input type="text" id="code" maxlength="3" placeholder="SHJ"></label>'+
-    field('minutes','Check-in lead (min)',prefs.lead)+button('put','Add'));
+    field('minutes','Check-in before departure (min)',prefs.lead)+button('put','Add'));
   const commit=()=>{save('leads',rules);editRules();refresh();offlineStatus()};
   body.querySelectorAll('[data-drop]').forEach(b=>b.onclick=()=>{delete rules[b.dataset.drop];commit()});
   $('put').onclick=()=>{
@@ -122,11 +169,16 @@ function filterEditor(){
 }
 function tools(w,full){
   $('handover').setAttribute('aria-pressed',handover);
-  $('handover').textContent=handover?tr('Both shifts')+' ×':tr('Handover');
+  $('handover').textContent=handover?tr('Single duty'):tr('Two-duty timeline');
   $('shift').hidden=handover;
-  $('sort').textContent='↕ '+tr(activitySort?'Activity':'Scheduled');
+  const current=dutyDate(Date.now());
+  $('shift').children[0].textContent=tr('On duty')+' · '+dutyName(current);
+  $('shift').children[1].textContent=tr('Incoming')+' · '+dutyName(current+DAY);
+  $('duty').textContent=' · '+dutyName(w.d)+(w.two?' → '+dutyName(w.two.d):'');
+  $('calendar').setAttribute('aria-label',tr('Duty calendar')+' · '+dutyLabel(w.d));
+  $('sort').textContent='↕ '+tr(activitySort?'Passenger activity':'Schedule');
   $('inbox').textContent=tr('Changes')+' · '+journal.filter(e=>!e.read).length;
-  $('saved').innerHTML=(handover?'<button id="shared" aria-pressed="'+shared+'">'+tr('Shared only')+'</button>':'')+
+  $('saved').innerHTML=(handover?'<button id="shared" aria-pressed="'+shared+'">'+tr('Shared flights only')+'</button>':'')+
     saved.map((p,i)=>'<button data-preset="'+i+'" aria-pressed="'+(p===preset)+'">'+esc(p.name)+'</button>').join('');
   if($('shared'))$('shared').onclick=()=>{shared=!shared;bar=null;folded.clear();render()};
   const list=full||[];
@@ -161,7 +213,7 @@ $('jump').onclick=()=>{
   const now=Date.now();
   if(!shown.length)return;
   const best=shown.reduce((x,y)=>Math.abs(orderTime(x)-now)<=Math.abs(orderTime(y)-now)?x:y);
-  folded.delete(hourKey(best));render();
+  for(const h of folded)if(h.startsWith(hourKey(best)))folded.delete(h);render();
   const node=$('board').querySelector('[data-row="'+shown.indexOf(best)+'"]');
   if(node)node.scrollIntoView({block:'center'});
 };
@@ -212,7 +264,7 @@ function cached(w,list=snapshots){
   const exact=list.find(s=>s.key===w.key);
   if(exact)return exact;
   // A previously fetched two-day response can cover the pre-shift morning.
-  return list.find(s=>s.from<=w.start&&s.to>=w.end+w.lead);
+  return list.find(s=>s.from<=w.start&&s.to>=w.queryEnd);
 }
 const pins=new Set(read('pins',[])),folded=new Set();
 let badge='',onlyPins=false,plan='';
@@ -221,9 +273,9 @@ const hourKey=f=>stamp(orderTime(f)).slice(0,-2)+'00';
 function forecast(rows,all,w){
   bars=slots(rows,w,Date.now());
   const {openings,peak,start,end}=outlook(rows,w,Date.now());
-  const lines=[tr('Expected openings'),openings.map((v,i)=>(i+1)*30+' '+tr('min')+' · '+v).join('    '),'',
+  const lines=[tr('Counter openings within'),openings.map((v,i)=>(i+1)*30+' '+tr('min')+' · '+v).join('    '),'',
     tr('Peak overlap')+' · '+peak+' '+tr('flights'),peak?stamp(start)+' → '+stamp(end):'—',
-    tr('Arrival window')+' · 30 '+tr('min'),tr('Check-in lead (min)')+' · '+prefs.lead,'',tr('Published schedule')];
+    tr('Arrival window')+' · 30 '+tr('min'),tr('Check-in before departure (min)')+' · '+prefs.lead,'',tr('Published schedule')];
   for(const arr of [true,false]){
     const list=all.filter(f=>f.arr===arr);
     lines.push(tr(arr?'ARR':'DEP')+' · '+(list.length?stamp(list[0].t)+' → '+stamp(list[list.length-1].t):'—'));
@@ -239,16 +291,16 @@ function summary(rows){
   }
   const list=rows||[],c=counts(list);
   $('counts').innerHTML=group('Remaining',list,'')+(group('ARR',list.filter(f=>f.arr),'ARR'))+(group('DEP',list.filter(f=>!f.arr),'DEP'));
-  $('metrics').innerHTML=['total','done','cancel','divert'].map(k=>pill((rows?c[k]:'—')+' '+tr(k),glyph[k]||'list',k)).join('');
+  $('metrics').innerHTML=['total','done','cancel','divert'].map(k=>pill((rows?c[k]:'—')+' '+tr(({total:'Counted',cancel:'cancelled',divert:'diverted'})[k]||k),glyph[k]||'list',k)).join('');
 }
 function row(f,i,w){
-  const sharedTag=w.one&&included(f,w.one)&&included(f,w.two)?'<small>'+tr('Shared')+'</small>':'';
+  const sharedTag=w.one&&included(f,w.one)&&included(f,w.two)?'<small>'+tr('Both duties')+'</small>':'';
   const left=Math.ceil(((f.est||f.t)-Date.now())/60000);
   const eta=prefs.showEta&&open(f)&&!f.actual&&left>0?'<small>−'+left+' '+tr('min')+'</small>':'';
   const changes=f.delta?.length?'<small class="change">↻ '+esc(desc(f.delta))+'</small>':'';
   return '<button class="flight" data-row="'+i+'"><span class="tile '+dir(f)+'">'+mark(f)+'<span>'+icon(f.arr?'arrive':'depart')+tr(dir(f))+'</span></span>'+
     '<span class="main"><b>'+(pins.has(f.key)?'★ ':'')+esc(f.num)+' <span class="'+dir(f)+'">'+esc(f.route)+'</span></b>'+status(f)+sharedTag+changes+'</span>'+
-    '<span class="end">'+(activitySort&&!f.arr?'<small>'+tr('Opening')+'</small>':'')+clock(orderTime(f))+(orderTime(f)!==f.t?'<small>'+tr('Scheduled')+' '+(date(orderTime(f))===date(f.t)?clock(f.t):stamp(f.t))+'</small>':'')+eta+'<span class="meta">'+(f.est&&f.est!==orderTime(f)&&f.est!==f.t?pill(clock(f.est),'clock',f.est>f.t?'delay':''):'')+
+    '<span class="end">'+(activitySort&&!f.arr?'<small>'+tr('Check-in opens')+'</small>':'')+clock(orderTime(f))+(orderTime(f)!==f.t?'<small>'+tr('Scheduled')+' '+(date(orderTime(f))===date(f.t)?clock(f.t):stamp(f.t))+'</small>':'')+eta+'<span class="meta">'+(f.est&&f.est!==orderTime(f)&&f.est!==f.t?pill(clock(f.est),'clock',f.est>f.t?'delay':''):'')+
     (prefs.showCheck&&f.checkin?pill(f.checkin,'counter',''):'')+(prefs.showBags&&f.carousel?pill(tr('Carousel')+' '+f.carousel,'list',''):'')+(prefs.showGate&&f.gate?pill(f.gate,'gate','',tr('Gate')+' '+f.gate):'')+'</span></span></button>';
 }
 function render(){
@@ -260,9 +312,9 @@ function render(){
   const stale=offline||error||s&&Date.now()-s.at>300000;
   $('stamp').className=stale?'warn':'ok';
   $('stamp').textContent=(offline?tr('Offline'):busy?tr('Syncing'):error?tr('Retry'):stale?tr('Saved'):s?'✓':'')+(s?' '+clock(s.at):'');
-  $('scope').textContent=prefs.all?tr('All flights'):tr('Open flights');
+  $('scope').textContent=prefs.all?tr('All flights'):tr('Active flights');
   $('scope').setAttribute('aria-pressed',prefs.all);
-  for(const key of ['shift','direction'])Array.from($(key).children).forEach((b,i)=>b.setAttribute('aria-pressed',prefs[key]===i));
+  for(const key of ['shift','direction'])Array.from($(key).children).forEach((b,i)=>b.setAttribute('aria-pressed',prefs[key]===i&&(key!=='shift'||calendarDate===null)));
   const match=(v,q)=>v.toLowerCase().includes(q.toLowerCase().trim());
   const full=s?.rows.filter(f=>w.one?included(f,w.one)||included(f,w.two):included(f,w));
   const rows=full?.filter(f=>(!shared||!w.one||included(f,w.one)&&included(f,w.two))&&passes(f)&&(!prefs.direction||prefs.direction===(f.arr?1:2))&&
@@ -280,22 +332,29 @@ function render(){
   $('reset').textContent=(bar?stamp(bar.start)+' → '+clock(bar.end):preset?tr(preset.name):'')+' ×';
   if(badge)$('reset').textContent=tr(badge.split('-')[0])+' · '+tr(category[badge.split('-')[1]])+' ×';
   shown=prefs.summary&&!badge&&!onlyPins&&!bar&&!preset?[]:(rows||[]).filter(f=>bar?spans(f,w,bar.start,bar.end):badge?dir(f)+'-'+f.state===badge:onlyPins?pins.has(f.key):prefs.all||open(f));
-  shown.sort((a,b)=>orderTime(a)-orderTime(b)||a.t-b.t);
+  // Shared flights stay with the outgoing duty. The incoming section
+  // contains only additional flights, even with overlapping windows.
+  const side=f=>w.two&&!included(f,w.one)?1:0;
+  shown.sort((a,b)=>side(a)-side(b)||orderTime(a)-orderTime(b)||a.t-b.t);
   $('matches').hidden=!($('query').value||prefs.air||prefs.flight||prefs.city||bar||preset||badge||shared||onlyPins||prefs.direction);
   $('matches').textContent=tr('Matches')+' '+shown.length;
   $('options').style.color=prefs.air||prefs.city||prefs.flight||prefs.summary?'#ffcf75':'';
   const buckets=new Map();
-  if(prefs.groups)for(const f of shown)buckets.set(hourKey(f),(buckets.get(hourKey(f))||0)+1);
-  $('board').innerHTML=shown.map((f,i)=>{
-    const day=i&&date(orderTime(shown[i-1]))===date(orderTime(f))?'':'<div class="day">'+heading(orderTime(f))+' · '+date(orderTime(f))+'</div>';
-    if(!prefs.groups)return day+row(f,i,w);
-    const h=hourKey(f),closed=folded.has(h);
-    const title=i&&hourKey(shown[i-1])===h?'':'<button class="hour" data-hour="'+h+'" aria-expanded="'+!closed+'">'+(closed?'▸':'▾')+' '+h.slice(-5)+' · '+buckets.get(h)+'</button>';
-    return day+title+(closed?'':row(f,i,w));
-  }).join('');
+  const marker=win=>'<div class="boundary">'+dutyLabel(win.d)+' → '+stamp(win.end)+'</div>';
+  const section=f=>hourKey(f)+'|'+side(f);
+  if(prefs.groups)for(const f of shown)buckets.set(section(f),(buckets.get(section(f))||0)+1);
+  $('board').innerHTML=(w.two?marker(w.one):'')+shown.map((f,i)=>{
+    const split=side(f)&&(!i||!side(shown[i-1]));
+    const prefix=split?marker(w.two):'';
+    const day=i&&!split&&date(orderTime(shown[i-1]))===date(orderTime(f))?'':'<div class="day">'+heading(orderTime(f))+' · '+date(orderTime(f))+'</div>';
+    if(!prefs.groups)return prefix+day+row(f,i,w);
+    const h=section(f),closed=folded.has(h);
+    const title=i&&section(shown[i-1])===h?'':'<button class="hour" data-hour="'+h+'" aria-expanded="'+!closed+'">'+(closed?'▸':'▾')+' '+hourKey(f).slice(-5)+' · '+buckets.get(h)+'</button>';
+    return prefix+day+title+(closed?'':row(f,i,w));
+  }).join('')+(w.two&&!shown.some(side)?marker(w.two):'');
   sticky();restore(keep);
-  $('notice').textContent=!s?(offline?tr('No saved schedule for this shift. Connect to load it.'):error?tr('Refresh failed')+' · '+error: tr('Loading flights…')):
-    (stale?tr('Saved')+' '+stamp(s.at)+' · ':'')+(prefs.summary&&!badge&&!onlyPins&&!bar&&!preset?tr('Summary only'):shown.length?shown.length+' '+tr('flights'):tr('No matching flights'))+
+  $('notice').textContent=!s?(offline?tr('No schedule saved for this duty'):error?tr('Refresh failed')+' · '+error: tr('Loading flights…')):
+    (stale?tr('Saved')+' '+stamp(s.at)+' · ':'')+(prefs.summary&&!badge&&!onlyPins&&!bar&&!preset?tr('Summary only'):shown.length?shown.length+' '+tr('flights'):full.length?tr('No matching flights'):tr('No published flights for this duty'))+
     (error&&!offline?' · '+tr('Refresh failed'):'')+(writable?'':' · '+tr('Storage unavailable'));
 }
 function remember(w,rows){
@@ -323,7 +382,7 @@ function remember(w,rows){
   }
   if(alerts.length)notify(alerts.join(String.fromCharCode(10)));
   const midnight=t=>Math.floor((t+14400000)/86400000)*86400000-14400000;
-  const entry={key:w.key,at:Date.now(),from:midnight(w.start),to:midnight(w.end+w.lead-1)+86400000,rows};
+  const entry={key:w.key,at:Date.now(),from:midnight(w.start),to:midnight(w.queryEnd-1)+86400000,rows};
   snapshots=[entry,...snapshots.filter(s=>s.key!==w.key)].slice(0,4);
   save('schedules',snapshots);
   offlineStatus();
@@ -359,6 +418,9 @@ function details(f){
     '<div class="times">'+time(tr('Scheduled'),f.t)+(ref?time(f.actual?tr('Actual'):tr('Estimated'),ref):'')+'</div>'+
     (delta?'<div class="line fact">'+tr("Difference")+pill((delta>0?'+':'')+delta+' '+tr('min'),'clock',delta>0?'delay':'done')+'</div>':'')+
     (f.actual&&f.est&&f.est!==f.actual?fact(tr('Estimated'),stamp(f.est)):'')+fact(tr('Gate'),f.gate)+fact(tr('Check-in'),f.checkin)+fact(tr('Carousel'),f.carousel)+'</div>';
+  const active=windowNow();
+  const duties=(active.two?[active.one,active.two]:[active]).filter(win=>included(f,win)).map(win=>dutyLabel(win.d));
+  d.querySelector('.settings').insertAdjacentHTML('beforeend',fact(tr('Included in'),duties.join(' / ')));
   const state=category[f.state]||'Remaining';
   const count=(['counter','boarding','call'].includes(f.state)?tr('Separate')+' · ':'')+tr(state);
   d.querySelector('.settings').insertAdjacentHTML('beforeend',fact(tr('Counted as'),count)+
@@ -408,7 +470,8 @@ $('board').onclick=e=>{
   const b=e.target.closest('[data-row]');if(b)details(shown[b.dataset.row])};
 function change(){save('settings',prefs);render()}
 for(const k of ['shift','direction'])Array.from($(k).children).forEach((b,i)=>b.onclick=()=>{
-  bar=preset=null;badge="";onlyPins=false;folded.clear();prefs[k]=i;change();if(k==='shift')refresh();
+  bar=preset=null;badge="";onlyPins=false;folded.clear();if(k==='shift'){calendarDate=null;prefs.incoming=dutyDate(Date.now())+DAY}
+  prefs[k]=i;change();if(k==='shift')refresh();
 });
 $('scope').onclick=()=>{onlyPins=false;badge="";prefs.all=!prefs.all;change()};
 $('sync').onclick=refresh;
@@ -423,7 +486,7 @@ $('language').onchange=()=>{
   try{localStorage.setItem('tbs.language',$('language').value);location.reload()}
   catch{$('notice').textContent=tr('Storage unavailable')}
 };
-for(const k of ['startMin','endMin']){
+for(const k of ['startMin','lastMin']){
   const input=$(k);
   input.value=new Date(prefs[k]*60000).toISOString().slice(11,16);
   input.onchange=()=>{
