@@ -272,6 +272,7 @@ with sync_playwright() as pw:
     page.click('#put')
     assert '18:50' in page.locator('.flight').first.inner_text()
     page.click('#extra .bar button')
+    page.click('#prefs summary')
     page.uncheck('#showGate')
     page.click('#prefs .primary')
     assert '111' not in page.locator('.flight .end').first.inner_text()
