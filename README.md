@@ -22,12 +22,18 @@ Set repository Actions secrets APK_KEYSTORE_BASE64 (base64-encoded PKCS12), APK_
 
 ## Using the board
 
-- Tap a +N count to inspect that direction and status. Tap it again to return. The summary still represents your shift and search filters. Swipe left for departures, right for arrivals. Pull down at the top to refresh.
-- Open a flight for its counting category, passenger window and pin control. Pinned mode includes completed flights in the selected shift. A refresh highlights changed gates, times or remarks until the next successful comparison. Stable matching uses TAV's flight key where supplied.
-- Group by hour uses scheduled Tbilisi time. Tap an hour to collapse it. Choose layout density and AMOLED black in Options. The summary scrolls with the list on short displays.
-- Outlook shows cumulative check-in openings in the next 30, 60 and 90 minutes. The peak is the first interval with the most overlapping open flights in the remaining shift. Arrivals use 30 minutes from estimated arrival (scheduled if unavailable). Departures use the configured check-in interval. The estimate counts flights, not people. Published coverage shows the first and last returned schedules before filters, without guaranteeing completeness.
+- **Activity** sorts departures by expected check-in opening and arrivals by estimated landing, falling back to schedule. Tap the sort control to switch to scheduled times. Day dividers and collapsible hours follow the selected order. Times use the Tbilisi clock.
+- **Options → Lead times** accepts a three-letter destination or two-character airline code and 15–360 minutes. For TBS → SHJ on G9, an SHJ override wins over a G9 override. Removing both restores the global lead. Open a departure for its passenger window.
+- **Handover** combines the two shifts. Each TAV flight key appears once. **Shared only** restricts the list to flights that qualify for both shifts. Tap **Both shifts ×** to leave. Save both shifts before going offline.
+- **Filters** offers delayed departures and arrivals due within 45 minutes. Save a named combination of direction, search, delay and time horizon to reuse it from the board. Swipe the Android tool strip horizontally to reach more shortcuts. Search and filters show a separate match count while the summary keeps the full shift totals.
+- Tap a **+N** badge to inspect its direction and status. Swipe the list left for departures or right for arrivals. Pull down at the top to refresh. Tap the compact summary to expand it. **Jump to now** finds the nearest visible flight in the selected order.
+- **Options → Row details** controls gate, check-in counter, carousel and countdown. The countdown follows estimated flight time. Density and AMOLED black are also in Options.
+- **Outlook** shows cumulative openings in 30, 60 and 90 minutes, peak overlap and published schedule coverage by direction. Each bar counts open flights whose passenger windows overlap that half hour. Tap a bar for the list. The first and last bars can be partial. Arrivals contribute 30 minutes from estimated landing and departures contribute their check-in window. Each flight can appear in several bars. Published coverage shows the first and last returned schedules before filtering.
+- **Changes** keeps unread observations until marked read. Open **History** to revisit read events or inspect one flight from its details. A refresh shows previous and new values on changed rows. Observations are local to this installation and carry the time the change was seen. Matching uses the TAV flight key where available and otherwise uses direction, flight number, schedule and route.
 
 ## Alerts and widget
+
+Long-press a row to pin, copy or share. In a pinned flight’s details, open **Alerts** to select gate, status and time events. A minimum delay limits time alerts. Zero allows any time change. Gate and status alerts work independently.
 
 Android checks pinned flights and refreshes the current-shift widget with a best-effort 15-minute periodic job. The OS can defer it. Allow notifications to receive background alerts. Add TBS Flights from your launcher's Widgets menu. The widget shows unfiltered remaining arrivals, departures and the last update. Tap it to open the board.
 
@@ -37,7 +43,7 @@ The PWA compares flights on successful refreshes of the loaded schedules. It can
 
 All times use Asia/Tbilisi. In Options, select English or ქართული and set Start and End tomorrow. The end is exclusive. If a shift ends before the next start, Current shows the upcoming shift during that gap. By default, from 09:50 the current shift ends the following morning at 11:00. Before 09:50 the current view covers the remaining time through 11:00 today. Next starts at the next 09:50.
 
-Arrivals use scheduled time. Departures qualify when the estimated check-in period (default 120 minutes, adjustable from 15 to 360) overlaps the selected window. A later estimated departure extends the period. The same flight may affect adjacent shifts.
+Arrival shift membership uses scheduled time even when the activity sort uses estimated landing. Departures qualify when the estimated check-in period (default 120 minutes, adjustable from 15 to 360) overlaps the selected window. A later estimated departure extends the period. The same flight may affect adjacent shifts.
 
 Remaining includes scheduled, delayed, go-to-gate and unknown flights. Counter open, boarding and last/final call appear only as separate additions. Gate closed appears only in All flights and contributes to no count. Total includes remaining, completed, cancelled and diverted. When TAV omits a remark, the app derives a neutral label from the timetable and indicates the missing remark in details.
 
