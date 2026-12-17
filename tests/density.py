@@ -56,12 +56,23 @@ for mode in ['Compact','Comfortable','Normal']:
 
 # Both fixture responses include the same 11:50 departure. Its passenger
 # window opens at 09:50, during the overlap with the first shift.
+tap('Options')
+tap('Check-in')
+tap('AMOLED black')
+tap('Apply')
+time.sleep(1)
 tap('Handover')
 find('Remaining 3')
 tap('Shared only')
 find('Matches 1')
 find('Remaining 3')
 find('Shared')
+assert find('Scheduled 11:50').get('text')=='11:50'
+assert find('Opening 09:50').get('text')=='09:50'
+x0,_,x1,_=bounds(find('Check-in 30'))
+assert 0<x1-x0<240, (x0,x1)
+find('Gate 101')
+print('PASS distinct clock values and compact counter',flush=True)
 flight=next(n for n in screen().iter('node') if 'G9999' in n.get('text',''))
 x,y,r,b=bounds(flight)
 adb('input','swipe',(x+r)//2,(y+b)//2,(x+r)//2,(y+b)//2,800)

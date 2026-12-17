@@ -1,3 +1,9 @@
+## 2.16.1
+
+- Show the scheduled flight clock with a direction icon below the activity time.
+- Fit check-in and carousel badges to their values.
+- Pair related Options controls and fold search fields under Filters. Use black dialog panels in AMOLED mode.
+
 ## 2.16.0
 
 - Sort by passenger activity and customize check-in times by destination or airline.

@@ -31,7 +31,7 @@ p.write_text(s[:a]+'''        JSONArray rows=new JSONArray();
             long next=FlightLogic.window(System.currentTimeMillis(),true).start;
             rows.put(new JSONObject().put("flightLeg","DEPARTURE").put("afskey","shared")
                 .put("stad",FlightLogic.fmt(next+7200000L,"dd.MM.yyyy HH:mm"))
-                .put("airlineIata","G9").put("flightNumber","999")
+                .put("airlineIata","G9").put("flightNumber","999").put("checkin","30").put("gate","101")
                 .put("remark",new JSONObject().put("remarkEn","ON TIME")));
         }
         return new JSONObject().put("flights",rows);

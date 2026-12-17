@@ -222,8 +222,8 @@ public final class MainActivity extends Activity {
     private static void colored(SpannableStringBuilder s,String value,int color){int start=s.length();s.append(value);s.setSpan(new ForegroundColorSpan(color),start,s.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);}
     private void saveSettings(){prefs.edit().putBoolean("next",next).putInt("direction",direction).putBoolean("all",showAll).putBoolean("summary",summary).putBoolean("auto",auto).putString("airline",airline).putString("route",route).putString("flight",flight).apply();}
     private Button clockPicker(String caption,int[] minutes,int index){
-        Button b=new Button(this);
-        b.setAllCaps(false);
+        Button b=command(caption,null);
+        b.setTextSize(13);b.setSingleLine(false);b.setEllipsize(null);
         Runnable draw=()->b.setText(tr(caption)+"  "+String.format(Locale.US,"%02d:%02d",minutes[index]/60,minutes[index]%60));
         draw.run();
         b.setOnClickListener(v->new TimePickerDialog(this,(view,h,m)->{
@@ -232,19 +232,32 @@ public final class MainActivity extends Activity {
         },minutes[index]/60,minutes[index]%60,true).show());
         return b;
     }
+    private void pair(LinearLayout form,View first,View second){
+        Configuration cfg=getResources().getConfiguration();
+        if(cfg.screenWidthDp/cfg.fontScale<345){
+            add(form,first);add(form,second);return;
+        }
+        LinearLayout line=row();cell(line,first,1);cell(line,second,1);add(form,line);
+    }
+    private AlertDialog surface(AlertDialog dialog){
+        if(black&&dialog.getWindow()!=null){
+            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(
+                shape(bg,dividerColor,12),dp(8)));
+        }
+        return dialog;
+    }
     private void filters(){
-        LinearLayout form=col();pad(form,12);CheckBox aAll=check("Show completed / cancelled / diverted",showAll),aSummary=check(tr("Summary only"),summary),aAuto=check("Auto refresh",auto);add(form,aAll);add(form,aSummary);add(form,aAuto);
+        LinearLayout form=col();pad(form,12);CheckBox aAll=check("Show completed / cancelled / diverted",showAll),aSummary=check(tr("Summary only"),summary),aAuto=check("Auto refresh",auto);add(form,aAll);pair(form,aSummary,aAuto);
         CheckBox amoled=check("AMOLED black",black);
-        add(form,amoled);
+        CheckBox language=check("ქართული",Ui.ka);
+        pair(form,amoled,language);
         add(form,text("Layout",13,muted,true));
         RadioGroup layout=segments(new String[]{"Compact","Normal","Comfortable"},null,1200,density);
         add(form,layout);
-        CheckBox language=check("ქართული",Ui.ka);
-        add(form,language);
+
         int[] minutes={startMin,endMin};
         add(form,text("Tbilisi time",13,muted,true));
-        add(form,clockPicker("Start",minutes,0));
-        add(form,clockPicker("End tomorrow",minutes,1));
+        pair(form,clockPicker("Start",minutes,0),clockPicker("End tomorrow",minutes,1));
         TextView leadLabel=text("",13,muted,true);
         add(form,leadLabel);
         SeekBar slider=new SeekBar(this);
@@ -261,9 +274,21 @@ public final class MainActivity extends Activity {
         add(form,text("Row details",14,fg,true));
         CheckBox gates=check("Gate",prefs.getBoolean("gate",true)),eta=check("Countdown",prefs.getBoolean("eta",true)),
             counters=check("Check-in",prefs.getBoolean("counter",false)),bags=check("Carousel",prefs.getBoolean("bags",false));
-        add(form,gates);add(form,eta);add(form,counters);add(form,bags);
-        EditText a=new EditText(this),r=new EditText(this),f=new EditText(this);a.setHint(tr("Airline name or code"));r.setHint(tr("Route or city"));f.setHint(tr("Flight number"));a.setText(airline);r.setText(route);f.setText(flight);add(form,a);add(form,r);add(form,f);ScrollView scroll=new ScrollView(this);scroll.addView(form);
-        new AlertDialog.Builder(this).setTitle(tr("Options")).setIcon(icon("settings",muted,24)).setView(scroll).setPositiveButton(tr("Apply"),(d,w)->{showAll=aAll.isChecked();summary=aSummary.isChecked();auto=aAuto.isChecked();airline=a.getText().toString().trim();route=r.getText().toString().trim();flight=f.getText().toString().trim();saveSettings();
+        pair(form,gates,eta);pair(form,counters,bags);
+        EditText a=new EditText(this),r=new EditText(this),f=new EditText(this);a.setHint(tr("Airline name or code"));r.setHint(tr("Route or city"));f.setHint(tr("Flight number"));a.setText(airline);r.setText(route);f.setText(flight);
+        LinearLayout fields=col();add(fields,a);add(fields,r);add(fields,f);
+        boolean filtered=!airline.isEmpty()||!route.isEmpty()||!flight.isEmpty();
+        fields.setVisibility(filtered?View.VISIBLE:View.GONE);
+        Button toggle=command("Filters",v->{
+            boolean open=fields.getVisibility()!=View.VISIBLE;
+            fields.setVisibility(open?View.VISIBLE:View.GONE);
+            ((Button)v).setText((open?"▾ ":"▸ ")+tr("Filters"));
+            if(open)fields.post(()->fields.requestRectangleOnScreen(new android.graphics.Rect(0,0,fields.getWidth(),fields.getHeight())));
+        });
+        toggle.setText((filtered?"▾ ":"▸ ")+tr("Filters"));
+        add(form,toggle);add(form,fields);
+        ScrollView scroll=new ScrollView(this);scroll.addView(form);scroll.setScrollbarFadingEnabled(false);
+        surface(new AlertDialog.Builder(this).setTitle(tr("Options")).setIcon(icon("settings",muted,24)).setView(scroll).setPositiveButton(tr("Apply"),(d,w)->{showAll=aAll.isChecked();summary=aSummary.isChecked();auto=aAuto.isChecked();airline=a.getText().toString().trim();route=r.getText().toString().trim();flight=f.getText().toString().trim();saveSettings();
             startMin=minutes[0];endMin=minutes[1];
             resetList();lead=(slider.getProgress()+1)*15;
             int selected=layout.getCheckedRadioButtonId()-1200;
@@ -272,7 +297,7 @@ public final class MainActivity extends Activity {
             prefs.edit().putBoolean("gate",gates.isChecked()).putBoolean("eta",eta.isChecked()).putBoolean("counter",counters.isChecked()).putBoolean("bags",bags.isChecked()).putInt("lead",lead).putInt("density",density).putBoolean("black",amoled.isChecked()).putInt("startMin",startMin).putInt("endMin",endMin).putBoolean("ka",language.isChecked()).apply();
             // Recreate fixed summary views as well as the adapter on a density change.
             if(resize||language.isChecked()!=Ui.ka||amoled.isChecked()!=black)recreate();else refresh();
-        }).setNeutralButton(tr("Clear filters"),(d,w)->{resetList();airline=route=flight="";showAll=aAll.isChecked();summary=aSummary.isChecked();auto=aAuto.isChecked();saveSettings();render();}).setNegativeButton(tr("Cancel"),null).show();
+        }).setNeutralButton(tr("Clear filters"),(d,w)->{resetList();airline=route=flight="";showAll=aAll.isChecked();summary=aSummary.isChecked();auto=aAuto.isChecked();saveSettings();render();}).setNegativeButton(tr("Cancel"),null).show());
     }
     private static String time(Long t){return t==null?"—":FlightLogic.fmt(t,"dd/MM HH:mm");}
     private LinearLayout airport(String code,String city,boolean right){
@@ -438,6 +463,7 @@ public final class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);
         scroll.addView(panel);
         AlertDialog dialog=new AlertDialog.Builder(this).setView(scroll).setPositiveButton(tr("Close"),null).show();
+        surface(dialog);
         close.setOnClickListener(v->dialog.dismiss());
         dialog.setOnDismissListener(ignored->flag.setTag(null));
     }
@@ -627,11 +653,13 @@ public final class MainActivity extends Activity {
     private long order(Flight f){return prefs.getBoolean("activity",true)?Board.activity(prefs,f):f.scheduled;}
     private String clock(long t){return FlightLogic.fmt(t,"HH:mm");}
     private Button command(String name,View.OnClickListener action){
-        Button b=new Button(this);b.setText(tr(name));b.setAllCaps(false);b.setOnClickListener(action);return b;
+        Button b=new Button(this);b.setText(tr(name));b.setAllCaps(false);b.setOnClickListener(action);
+        if(black){b.setTextColor(fg);b.setBackgroundTintList(ColorStateList.valueOf(0xff172632));}
+        return b;
     }
     private AlertDialog dialog(String name,LinearLayout box){
         ScrollView sc=new ScrollView(this);pad(box,12);sc.addView(box);
-        return new AlertDialog.Builder(this).setTitle(tr(name)).setView(sc).setNegativeButton(tr("Close"),null).show();
+        return surface(new AlertDialog.Builder(this).setTitle(tr(name)).setView(sc).setNegativeButton(tr("Close"),null).show());
     }
     private EditText field(LinearLayout box,String hint,String value,boolean numeric){
         EditText t=new EditText(this);t.setHint(tr(hint));t.setSingleLine();
@@ -875,6 +903,12 @@ public final class MainActivity extends Activity {
         public long getItemId(int i){return i;}
         public int getViewTypeCount(){return 2;}
         public int getItemViewType(int i){return rows.get(i) instanceof String?1:0;}
+        private void detailChip(LinearLayout parent,String label,String value,String glyph){
+            TextView t=badge(value,glyph,muted,10);
+            t.setContentDescription(tr(label)+" "+value);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);
+            lp.topMargin=dp(sizeFor(1,2,4));parent.addView(t,lp);
+        }
         public View getView(int i,View recycled,android.view.ViewGroup parent){
             if(getItem(i) instanceof String){
                 String key=(String)getItem(i);
@@ -896,23 +930,28 @@ public final class MainActivity extends Activity {
             if(changed.containsKey(f.key))add(left,text("↻ "+changed.get(f.key),11,dark?0xffffcf71:0xff945000,true));
             weighted(item,left);
             boolean stack=getResources().getConfiguration().screenWidthDp/getResources().getConfiguration().fontScale<sizeFor(320,365,410);
-            LinearLayout right=col();right.setGravity(Gravity.END);right.setPadding(dp(5),0,0,0);TextView scheduled=text(clock(order(f)),sizeFor(12,14,16),fg,true);scheduled.setGravity(Gravity.END);scheduled.setHorizontallyScrolling(false);
-            int dateWidth=(int)Math.ceil(scheduled.getPaint().measureText(scheduled.getText().toString()))+dp(5);
-            right.addView(scheduled,new LinearLayout.LayoutParams(stack?-1:dateWidth,-2));
-            if(prefs.getBoolean("activity",true)&&!f.arrival){
-                leading(scheduled,"counter",arrivalColor,12);scheduled.getLayoutParams().width=-2;
-                scheduled.setContentDescription(tr("Opening")+" "+clock(order(f)));
+            LinearLayout right=col();right.setGravity(Gravity.END);right.setPadding(dp(5),0,0,0);
+            long when=order(f);
+            boolean opening=prefs.getBoolean("activity",true)&&!f.arrival;
+            TextView primaryTime=text(clock(when),sizeFor(12,14,16),fg,true);
+            if(opening)leading(primaryTime,"counter",arrivalColor,12);
+            primaryTime.setContentDescription(tr(opening?"Opening":when==f.scheduled?"Scheduled":"Estimated")+" "+clock(when));
+            right.addView(primaryTime,new LinearLayout.LayoutParams(-2,-2));
+            if(when!=f.scheduled){
+                boolean sameDay=FlightLogic.fmt(when,"dd/MM").equals(FlightLogic.fmt(f.scheduled,"dd/MM"));
+                String value=sameDay?clock(f.scheduled):time(f.scheduled);
+                TextView planned=text(value,sizeFor(11,12,14),dirColor,true);
+                leading(planned,f.arrival?"arrive":"depart",dirColor,12);
+                planned.setGravity(Gravity.END);
+                planned.setContentDescription(tr("Scheduled")+" "+value);
+                right.addView(planned,new LinearLayout.LayoutParams(-2,-2));
             }
-            if(order(f)!=f.scheduled){
-                boolean sameDay=FlightLogic.fmt(order(f),"dd/MM").equals(FlightLogic.fmt(f.scheduled,"dd/MM"));
-                right.addView(text(tr("Scheduled")+" "+(sameDay?clock(f.scheduled):time(f.scheduled)),10,muted,false));
-            }
-            if(prefs.getBoolean("counter",false)&&!f.checkin.isEmpty())left.addView(badge(f.checkin,"counter",muted,10));
-            if(prefs.getBoolean("bags",false)&&!f.carousel.isEmpty())left.addView(badge(f.carousel,"baggage",muted,10));
+            if(prefs.getBoolean("counter",false)&&!f.checkin.isEmpty())detailChip(left,"Check-in",f.checkin,"counter");
+            if(prefs.getBoolean("bags",false)&&!f.carousel.isEmpty())detailChip(left,"Carousel",f.carousel,"baggage");
             long leftMin=((f.estimated==null?f.scheduled:f.estimated)-System.currentTimeMillis()+59999)/60000;
             if(prefs.getBoolean("eta",true)&&leftMin>0&&f.actual==null&&s.state.isOpen()){
                 TextView countdown=text("−"+leftMin+" "+tr("min"),sizeFor(10,11,13),muted,false);
-                countdown.setGravity(Gravity.END);right.addView(countdown);
+                countdown.setGravity(Gravity.END);right.addView(countdown,new LinearLayout.LayoutParams(-2,-2));
             }
             LinearLayout sub=stack?col():row();sub.setGravity(Gravity.END);if(f.estimated!=null&&f.estimated!=order(f)&&f.estimated!=f.scheduled){TextView est=badge(FlightLogic.fmt(f.estimated,"HH:mm"),"clock",s.delayed?0xffc98420:muted,10);sub.addView(est);}if(prefs.getBoolean("gate",true)&&!f.gate.isEmpty()){TextView gate=badge(f.gate,"gate",muted,10);gate.setContentDescription(tr("Gate")+" "+f.gate);gate.setMaxWidth(dp(68));LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-2,-2);if(sub.getChildCount()>0){if(stack)gp.topMargin=dp(2);else gp.leftMargin=dp(3);}sub.addView(gate,gp);}if(sub.getChildCount()>0){LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-2,-2);sp.topMargin=dp(sizeFor(1,2,4));right.addView(sub,sp);}if(stack)cell(item,right,.9f);else item.addView(right,new LinearLayout.LayoutParams(-2,-2));return item;
         }
