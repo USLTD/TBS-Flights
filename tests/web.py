@@ -7,6 +7,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 from pathlib import Path
 import json, struct, re
+def capture(page, name):
+    folder=Path('test-screens')
+    folder.mkdir(exist_ok=True)
+    page.screenshot(path=folder/(name+'.png'),animations='disabled')
+
 root=Path('docs')
 manifest=json.loads((root/'manifest.webmanifest').read_text())
 assert manifest['name'] and manifest['short_name']
@@ -78,6 +83,7 @@ with sync_playwright() as pw:
         assert mobile.evaluate('document.documentElement.scrollWidth<=innerWidth')
     mobile.set_viewport_size(dict(width=320,height=680))
     assert mobile.evaluate('document.documentElement.scrollWidth<=320')
+    capture(mobile,'android-banner')
     mobile.click('#dismiss')
     assert mobile.is_hidden('#android')
     mobile.reload(wait_until='domcontentloaded')
@@ -98,6 +104,7 @@ with sync_playwright() as pw:
     page.click('#install')
     page.wait_for_function("document.querySelector('#storage').innerText.includes('Ready')")
     assert 'Add to Home Screen' in page.locator('#steps').inner_text()
+    capture(page,'install')
     # Once WebKit is controlled by a worker, requests can bypass Playwright routes.
     # Supply the two date ranges inside the page for the explicit offline download.
     page.evaluate("""responses => {
@@ -110,6 +117,7 @@ with sync_playwright() as pw:
             return Promise.resolve(new Response(JSON.stringify(responses[day][leg])));
         };
     }""",[[fixture(arr,date) for arr in (True,False)] for date in ('16.12.2026','17.12.2026')])
+    capture(page,'offline-setup')
     page.click('#prepare')
     page.wait_for_function("document.querySelector('#result').textContent.includes('Both schedules saved')")
     page.evaluate("""() => {
@@ -145,6 +153,7 @@ with sync_playwright() as pw:
     page.click('#options')
     page.select_option('#density','normal')
     page.click('#prefs .primary')
+    capture(page,'board')
     assert page.locator('#counts .pill').all_text_contents()==['+1']*6
     page.click('[data-status="DEP-boarding"]')
     assert page.locator('.flight').count()==1
@@ -157,12 +166,14 @@ with sync_playwright() as pw:
     page.locator('.hour').first.click()
     page.click('#groups')
     page.click('#outlook')
+    capture(page,'outlook')
     assert 'Published schedule' in page.locator('#infoText').inner_text()
     assert page.locator('#chart button:enabled').count()>0
     page.locator('#chart button:enabled').first.click()
     assert page.locator('.flight').count()==4
     page.click('#reset')
     page.locator('.flight').first.click()
+    capture(page,'details')
     assert 'Counted as' in page.locator('#details').inner_text()
     page.evaluate("Object.defineProperty(window,'Notification',{value:undefined,configurable:true})")
     page.click('#annotateFlight')
@@ -174,6 +185,7 @@ with sync_playwright() as pw:
     page.click('#pin')
     page.click('#close')
     page.click('#reports')
+    capture(page,'report')
     assert '120 (80%)' in page.locator('#extra').inner_text()
     with page.expect_download() as csv:
         page.click('#csv')
@@ -201,6 +213,7 @@ with sync_playwright() as pw:
     assert '111' in page.locator('#alerts').inner_text()
     page.click('#stars')
     page.click('#inbox')
+    capture(page,'changes')
     assert 'Gate 102 → 111' in page.locator('#extra').inner_text()
     page.click('#mark')
     page.click('#extra .bar button')
@@ -269,9 +282,11 @@ with sync_playwright() as pw:
       return shouldAlert(fields,{delay:15,actualDelay:12},f)&&!shouldAlert(fields,{delay:16,actualDelay:12},f)&&shouldAlert(fields,{delay:16,actualDelay:10},f)
         &&spreadsheet([['=1+2']],false).includes("'=1+2");
     }""")
+    capture(page,'offline')
     assert 'Sector 4' in page.locator('#shift button').first.inner_text()
     assert 'Sector 1' in page.locator('#shift button').last.inner_text()
     page.click('#calendar')
+    capture(page,'calendar')
     assert '20/12 10:00' in page.locator('#mine').inner_text()
     page.click('#extra .bar button')
     assert page.evaluate("""async()=>{
@@ -336,6 +351,7 @@ with sync_playwright() as pw:
     page.click('#prefs .primary')
     assert '111' not in page.locator('.flight .end').first.inner_text()
     page.click('#options')
+    capture(page,'options')
     page.select_option('#density','compact')
     page.check('#black')
     page.fill('#lead','180')
@@ -351,5 +367,6 @@ with sync_playwright() as pw:
     for width in (320,360,390,768):
         page.set_viewport_size(dict(width=width,height=740))
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    capture(page,'georgian')
     assert not errors,errors
     browser.close()
