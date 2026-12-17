@@ -2,9 +2,84 @@ package ge.usltd.tbsflights;
 
 final class Ui {
     static boolean ka;
+    static String duration(long value){
+        long n=Math.abs(value);
+        StringBuilder text=new StringBuilder();
+        if(n>=1440)text.append(n/1440).append(tr("d")).append(' ');
+        n%=1440;
+        if(n>=60)text.append(n/60).append(tr("h")).append(' ');
+        if(n%60!=0||text.length()==0)text.append(n%60).append(tr("m"));
+        return text.toString().trim();
+    }
+    static String countdown(long at,long now){
+        long n=(long)Math.ceil((at-now)/60000.0);
+        return n==0?tr("Due now"):tr(n<0?"Past":"In")+" "+duration(n);
+    }
     static String tr(String s){
         if(!ka)return s;
         switch(s){
+            case "Preview": return "საცდელი";
+            case "Latest stable version": return "ბოლო სტაბილური ვერსია";
+            case "No newer release": return "უფრო ახალი ვერსია არ არის";
+            case "Show previous versions": return "წინა ვერსიების ჩვენება";
+            case "Show latest changes": return "ბოლო ცვლილებების ჩვენება";
+            case "View on GitHub": return "GitHub-ზე ნახვა";
+
+            case "By hour": return "საათებად";
+            case "2 duties": return "2 მორიგეობა";
+            case "1 duty": return "1 მორიგეობა";
+            case "Use 24-hour time (HH:mm).": return "გამოიყენეთ 24-საათიანი ფორმატი (სს:წწ).";
+            case "Search": return "ძებნა";
+            case "Open alert settings": return "შეტყობინებების პარამეტრების გახსნა";
+            case "Retry": return "თავიდან";
+            case "Flight data": return "რეისის მონაცემები";
+            case "More options": return "სხვა პარამეტრები";
+            case "Estimated opening": return "სავარაუდო გახსნა";
+            case "Saved status": return "შენახული სტატუსი";
+            case "Network unavailable": return "ქსელი მიუწვდომელია";
+            case "Flights are updated while the app is open.": return "რეისები ახლდება აპის გახსნისას.";
+
+            case "Due now": return "ახლა";
+            case "In": return "დარჩა";
+            case "Past": return "გავიდა";
+            case "h": return "სთ";
+            case "m": return "წთ";
+            case "d": return "დღე";
+            case "Last report": return "ბოლო ცნობა";
+            case "Last sync": return "ბოლო განახლება";
+            case "Saved": return "შენახულია";
+            case "Offline": return "ოფლაინ";
+            case "Times keep updating. Status and gate are from the last sync.": return "დრო ახლდება. სტატუსი და გასასვლელი ბოლო განახლების დროინდელია.";
+            case "Refresh failed": return "განახლება ვერ მოხერხდა";
+            case "Try again when connected.": return "სცადეთ ხელახლა ინტერნეტთან დაკავშირების შემდეგ.";
+            case "Notifications on": return "შეტყობინებები ჩართულია";
+            case "Notifications off": return "შეტყობინებები გამორთულია";
+            case "Enable notifications": return "შეტყობინებების ჩართვა";
+            case "Notification settings": return "შეტყობინებების პარამეტრები";
+            case "Flight alerts blocked": return "რეისების შეტყობინებები დაბლოკილია";
+            case "Allow notifications in site settings.": return "დაუშვით შეტყობინებები საიტის პარამეტრებში.";
+            case "Alerts are checked while this app is open and online.": return "შეტყობინებების შემოწმებას სჭირდება გახსნილი აპი და ინტერნეტი.";
+            case "Save pins and view changes even with notifications off.": return "შეტყობინებების გამორთვის შემთხვევაშიც შეგიძლიათ რეისების მიმაგრება და ცვლილებების ნახვა.";
+            case "Add to Home Screen to enable notifications.": return "შეტყობინებების ჩასართავად დაამატეთ მთავარ ეკრანზე.";
+            case "Updates": return "განახლებები";
+            case "Check for updates": return "განახლებების შემოწმება";
+            case "Up to date": return "უახლესი ვერსიაა";
+            case "Update check failed": return "განახლებების შემოწმება ვერ მოხერხდა";
+            case "Web app": return "ვებაპი";
+            case "Est.": return "სავ.";
+            case "Sched.": return "გეგმა";
+            case "Selected flights": return "არჩეული რეისები";
+            case "Summary": return "შეჯამება";
+            case "More": return "მეტი";
+            case "Flight details": return "რეისის დეტალები";
+            case "No matching flights": return "შესაბამისი რეისები არ არის";
+            case "More actions": return "სხვა მოქმედებები";
+            case "Download failed": return "ჩამოტვირთვა ვერ მოხერხდა";
+            case "Check your connection and try again.": return "შეამოწმეთ კავშირი და სცადეთ ხელახლა.";
+            case "The APK could not be verified.": return "APK-ის გადამოწმება ვერ მოხერხდა.";
+            case "No stable release available": return "სტაბილური ვერსია ჯერ არ გამოქვეყნებულა";
+            case "Last checked": return "ბოლო შემოწმება";
+
             case "No flights published": return "რეისები არ გამოქვეყნებულა";
             case "Shared active flights": return "საერთო აქტიური რეისები";
             case "Include finished, cancelled, diverted and gate closed": return "დასრულებული, გაუქმებული, გადამისამართებული და დახურული გასასვლელის მქონე რეისების ჩვენება";

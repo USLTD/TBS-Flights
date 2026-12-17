@@ -10,7 +10,7 @@ import static ge.usltd.tbsflights.Ui.tr;
 /** One best-effort periodic job shared by pins and all home widgets. */
 public final class WatchJob extends JobService {
     private static final int JOB=2134;
-    private static final String CHANNEL="pinned";
+    static final String CHANNEL="pinned";
     private Thread worker;
 
     static FlightLogic.Window window(SharedPreferences p,long now,boolean next){
@@ -31,6 +31,18 @@ public final class WatchJob extends JobService {
         if(Build.VERSION.SDK_INT>=26)((NotificationManager)c.getSystemService(NOTIFICATION_SERVICE))
             .createNotificationChannel(new NotificationChannel(CHANNEL,tr("Flight alerts"),NotificationManager.IMPORTANCE_DEFAULT));
     }
+    enum Permission { ALLOWED, APP_OFF, CHANNEL_OFF }
+    static Permission permission(Context c){
+        if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=0)
+            return Permission.APP_OFF;
+        NotificationManager m=(NotificationManager)c.getSystemService(NOTIFICATION_SERVICE);
+        if(Build.VERSION.SDK_INT>=24&&!m.areNotificationsEnabled())return Permission.APP_OFF;
+        if(Build.VERSION.SDK_INT>=26){
+            NotificationChannel channel=m.getNotificationChannel(CHANNEL);
+            if(channel!=null&&channel.getImportance()==NotificationManager.IMPORTANCE_NONE)return Permission.CHANNEL_OFF;
+        }
+        return Permission.ALLOWED;
+    }
     static String signature(Flight f){
         return f.scheduled+"|"+f.estimated+"|"+f.actual+"|"+f.gate+"|"+f.remark;
     }
@@ -45,7 +57,10 @@ public final class WatchJob extends JobService {
             if(msg==null||!pins.contains(f.key))continue;
             if(messages.length()>0)messages.append('\n');
             messages.append(msg);
-            if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)continue;
+            if(permission(c)!=Permission.ALLOWED)continue;
+            // A settings change between checking permission and posting must
+            // never turn a successful schedule refresh into a failed one.
+            try{
             NotificationManager manager=(NotificationManager)c.getSystemService(NOTIFICATION_SERVICE);
             Notification.Builder b=new Notification.Builder(c);
             if(Build.VERSION.SDK_INT>=26){
@@ -58,6 +73,7 @@ public final class WatchJob extends JobService {
             int icon=c.getResources().getIdentifier("ic_plane","drawable",c.getPackageName());
             manager.notify(f.key,1,b.setSmallIcon(icon).setContentTitle("TBS Flights").setContentText(msg)
                 .setStyle(new Notification.BigTextStyle().bigText(msg)).setAutoCancel(true).setContentIntent(ShiftWidget.launch(c)).build());
+            }catch(SecurityException denied){android.util.Log.w("TBS","Notification blocked");}
         }
         return messages.toString();
     }

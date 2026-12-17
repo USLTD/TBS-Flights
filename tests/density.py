@@ -1,7 +1,27 @@
 """Measure actual Android ListView children across settings changes and a cold start."""
-import re, subprocess, time, xml.etree.ElementTree as ET
+import os, pathlib, re, subprocess, time, xml.etree.ElementTree as ET
 
 package='ge.usltd.tbsflights'
+shots=pathlib.Path(os.environ.get('RUNNER_TEMP','/tmp'))/'tbs-ui'
+shots.mkdir(exist_ok=True)
+
+def capture(name):
+    time.sleep(.3)
+    (shots/(name+'.png')).write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p'],timeout=20))
+
+def wait_for_text(text):
+    for _ in range(5):
+        root=screen()
+        for n in root.iter('node'):
+            if text in n.get('text',''):return n
+    raise AssertionError((text,[n.get('text') for n in root.iter('node') if n.get('text')]))
+
+def visible(name):
+    for _ in range(4):
+        if any(n.get('text','').casefold()==name.casefold() for n in screen().iter('node')):return
+        adb('input','swipe',520,1720,520,760,350)
+    find(name)
+
 def adb(*args):
     return subprocess.check_output(['adb','shell',*map(str,args)],timeout=25,text=True)
 
@@ -40,12 +60,15 @@ def measure():
 
 launch()
 normal=measure()
+capture('normal')
 for mode in ['Compact','Comfortable','Normal']:
     tap('Options')
+    if mode=='Compact':capture('options')
     tap(mode)
     tap('Apply')
     time.sleep(1)
     height=measure()
+    capture(mode.lower())
     launch()
     restored=measure()
     print(mode,'row px',height,'after restart',restored,flush=True)
@@ -72,6 +95,7 @@ assert find('Opening 09:50').get('text')=='09:50'
 x0,_,x1,_=bounds(find('Check-in 30'))
 assert 0<x1-x0<240, (x0,x1)
 find('Gate 101')
+capture('shared')
 print('PASS distinct clock values and compact counter',flush=True)
 flight=next(n for n in screen().iter('node') if 'G9999' in n.get('text',''))
 x,y,r,b=bounds(flight)
@@ -80,3 +104,69 @@ find('Share')
 find('Pin flight')
 tap('Copy number')
 print('PASS shared departure deduplication, independent totals and quick actions',flush=True)
+
+
+# A first pin requests permission. Dismissal/denial must keep the pin,
+# background job and in-app history. Verify the allowed state after a grant.
+tap('Scheduled 11:50')
+find('Counted as')
+capture('route')
+visible('Pin flight')
+tap('Pin flight')
+root=screen()
+deny=next((n for n in root.iter('node') if 'permission_deny_button' in n.get('resource-id','')),None)
+assert deny is not None,[n.get('text') for n in root.iter('node')]
+capture('notification-permission')
+x,y,r,b=bounds(deny)
+adb('input','tap',(x+r)//2,(y+b)//2)
+visible('Alerts')
+tap('Alerts')
+wait_for_text('Notifications off')
+capture('denied')
+assert package+'/.WatchJob' in adb('dumpsys','jobscheduler')
+adb('pm','grant',package,'android.permission.POST_NOTIFICATIONS')
+launch()
+find('Check-in 30')
+tap('Check-in 30')
+visible('Alerts')
+tap('Alerts')
+wait_for_text('Notifications on')
+capture('allowed')
+print('PASS first pin, denied and granted notification states, persistent network job',flush=True)
+
+launch()
+adb('cmd','connectivity','airplane-mode','enable')
+adb('svc','wifi','disable')
+time.sleep(2)
+launch()
+wait_for_text('Offline')
+find('Remaining 2')
+wait_for_text('Saved')
+capture('offline')
+adb('cmd','connectivity','airplane-mode','disable')
+adb('svc','wifi','enable')
+time.sleep(5)
+find('Remaining 2')
+print('PASS cold-start offline cache',flush=True)
+
+tap('App updates')
+wait_for_text('Update check failed')
+tap('Include prereleases')
+find('Download')
+capture('update')
+tap('Download')
+find('Install')
+wait_for_text('Verified and saved')
+capture('verified')
+tap('Install')
+time.sleep(1)
+capture('install-settings')
+adb('input','keyevent',4)
+wait_for_text('APK saved')
+find('Install')
+launch()
+tap('Update available')
+wait_for_text('SHA-256 verified')
+find('Install')
+capture('cached')
+print('PASS verified APK, install settings, cached retry after restart',flush=True)

@@ -5,6 +5,12 @@ public final class FlightLogicTest {
     static long t(String s){return FlightLogic.stamp(s);}
     static void window(String now,boolean next,String start,String end){FlightLogic.Window w=FlightLogic.window(t(now),next);eq(w.start,t(start));eq(w.end,t(end));eq(w.contains(w.start),true);eq(w.contains(w.end),false);}
     public static void main(String[] args){
+        eq(Ui.duration(-75),"1h 15m");eq(Ui.duration(0),"0m");eq(Ui.duration(1500),"1d 1h");
+        eq(Ui.countdown(1,0),"In 1m");eq(Ui.countdown(0,59999),"Due now");
+        eq(Ui.countdown(0,60000),"Past 1m");eq(Ui.countdown(12900000,0),"In 3h 35m");
+        Ui.ka=true;eq(Ui.duration(125),"2სთ 5წთ");Ui.ka=false;
+        FlightLogic.Status saved=FlightLogic.status("ON TIME",false,0L,null,null,60000L);
+        eq(saved.state,FlightLogic.State.REMAINING);eq(saved.overdue,true);eq(saved.displayLabel(),"ON TIME");
         window("07.12.2026 09:49",false,"06.12.2026 10:00","07.12.2026 10:00");
         window("07.12.2026 09:50",false,"06.12.2026 10:00","07.12.2026 10:00");
         window("07.12.2026 09:59",true,"07.12.2026 10:00","08.12.2026 10:00");

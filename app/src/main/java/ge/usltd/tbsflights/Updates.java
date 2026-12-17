@@ -24,7 +24,7 @@ final class Updates {
     private static final String ROOT="https://github.com/USLTD/TBS-Flights/releases/";
     private static final String API="https://api.github.com/repos/USLTD/TBS-Flights/releases";
     private static final ExecutorService IO=Executors.newSingleThreadExecutor();
-    private final Activity a;
+    private final MainActivity a;
     private final ImageButton icon;
     private final SharedPreferences prefs;
     private final File dir;
@@ -32,13 +32,15 @@ final class Updates {
     private boolean preview,busy,dead,ready;
     private JSONObject selected;
     private AlertDialog dialog,notice;
-    private TextView status,notes;
+    private TextView status,notes,checked;
+    private Button history;
+    private boolean expanded;
     private CheckBox channel;
     private ProgressBar progress;
     private Button action,refresh;
     private String message="";
 
-    Updates(Activity activity,ImageButton icon){
+    Updates(MainActivity activity,ImageButton icon){
         a=activity;this.icon=icon;
         dir=new File(a.getFilesDir(),"updates");
         prefs=a.getSharedPreferences("updates",0);
@@ -49,12 +51,19 @@ final class Updates {
         check(false);
     }
     private int dp(int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
+    private String version(String name){return "v"+name.replace("-dev."," · "+tr("Preview")+" ");}
+    private boolean offline(){
+        android.net.ConnectivityManager cm=(android.net.ConnectivityManager)a.getSystemService(Context.CONNECTIVITY_SERVICE);
+        return cm.getActiveNetwork()==null;
+    }
     private void open(){
+        expanded=false;
         LinearLayout box=new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(20),dp(8),dp(20),0);
         TextView current=new TextView(a);
-        current.setText(tr("Installed")+"  v"+installed);
+        current.setText(tr("Installed")+"  "+version(installed));
+        current.setTextSize(15);
         box.addView(current);
         channel=new CheckBox(a);
         channel.setText(tr("Include prereleases"));
@@ -64,6 +73,10 @@ final class Updates {
         status.setTypeface(null,Typeface.BOLD);
         status.setTextSize(15);
         box.addView(status);
+        checked=new TextView(a);
+        checked.setTextSize(13);
+        checked.setPadding(0,dp(3),0,dp(3));
+        box.addView(checked);
         progress=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);
         box.addView(progress,new LinearLayout.LayoutParams(-1,dp(8)));
         notes=new TextView(a);
@@ -72,15 +85,19 @@ final class Updates {
         notes.setLineSpacing(dp(2),1);
         notes.setPadding(0,dp(6),0,dp(10));
         box.addView(notes);
+        history=new Button(a);history.setAllCaps(false);
+        history.setOnClickListener(v->{expanded=!expanded;render();});
+        box.addView(history);
         ScrollView scroll=new ScrollView(a);
         scroll.addView(box);
         dialog=new AlertDialog.Builder(a).setTitle(tr("App updates")).setView(scroll)
             .setNeutralButton(tr("Check"),null).setNegativeButton(tr("Close"),null).setPositiveButton(tr("Download"),null).show();
+        a.surface(dialog);
         refresh=dialog.getButton(-3);action=dialog.getButton(-1);
         refresh.setOnClickListener(v->check(true));
         action.setOnClickListener(v->prepare());
         channel.setOnCheckedChangeListener((b,on)->{
-            preview=on;prefs.edit().putBoolean("preview",on).apply();check(true);
+            expanded=false;preview=on;prefs.edit().putBoolean("preview",on).apply();check(true);
         });
         render();
         if(!busy)check(true);
@@ -90,15 +107,25 @@ final class Updates {
         boolean newer=selected!=null&&UpdateFiles.compare(selected.optString("version"),installed)>0;
         icon.setColorFilter(newer?0xffffce65:Color.WHITE);
         icon.setContentDescription(newer?tr("Update available"):tr("App updates"));
+        if(Build.VERSION.SDK_INT>=26)icon.setTooltipText(icon.getContentDescription());
         if(dialog==null||!dialog.isShowing())return;
         status.setText(message);
+        long last=prefs.getLong((preview?"dev":"stable")+"Time",0);
+        String detail=last==0?"":tr("Last checked")+" · "+FlightLogic.fmt(last,"dd/MM HH:mm");
+        if(newer)detail+=(detail.isEmpty()?"":" · ")+((selected.optLong("size")+1023)/1024)+" KiB";
+        checked.setText(detail);checked.setVisibility(detail.isEmpty()?View.GONE:View.VISIBLE);
         channel.setEnabled(!busy);refresh.setEnabled(!busy);
         action.setVisibility(newer?View.VISIBLE:View.GONE);
         action.setEnabled(!busy);
         action.setText(ready?tr("Install"):tr("Download"));
         progress.setVisibility(busy?View.VISIBLE:View.GONE);
         if(busy)progress.setIndeterminate(true);
-        notes.setText(selected==null?"":markdown(selected.optString("notes")));
+        String raw=selected==null?"":selected.optString("notes");
+        int older=raw.indexOf("\n## ");
+        history.setVisibility(older>0?View.VISIBLE:View.GONE);
+        history.setText(tr(expanded?"Show latest changes":"Show previous versions"));
+        notes.setVisibility(raw.isEmpty()?View.GONE:View.VISIBLE);
+        notes.setText(markdown(older>0&&!expanded?raw.substring(0,older):raw));
     }
     private static InputStream get(String address)throws IOException{
         URL url=new URL(address);
@@ -167,16 +194,20 @@ final class Updates {
     }
     private File file(JSONObject r){return new File(dir,r.optString("hash")+".apk");}
     private void notifyUpdate(JSONObject release){
-        if(release==null||a.isFinishing()||a.isDestroyed()||dialog!=null&&dialog.isShowing())return;
+        if(release==null||!a.hasWindowFocus()||a.isFinishing()||a.isDestroyed()||dialog!=null&&dialog.isShowing())return;
         String version=release.optString("version");
         if(UpdateFiles.compare(version,installed)<=0||version.equals(prefs.getString("notified","")))return;
         notice=new AlertDialog.Builder(a).setTitle(tr("Update available"))
-            .setMessage("TBS Flights  v"+version)
+            .setMessage("TBS Flights  "+version(version))
             .setPositiveButton(tr("View update"),(d,w)->open())
             .setNegativeButton(tr("Later"),null).show();
+        a.surface(notice);
         prefs.edit().putString("notified",version).apply();
     }
     void resume(){
+        if(!busy&&dialog!=null&&dialog.isShowing()&&ready&&selected!=null&&Build.VERSION.SDK_INT>=26&&a.getPackageManager().canRequestPackageInstalls()){
+            message=version(selected.optString("version"))+" · "+tr("Verified and saved");render();
+        }
         if(!busy && (dialog==null||!dialog.isShowing()) && System.currentTimeMillis()-prefs.getLong((preview?"dev":"stable")+"Time",0)>86400000L)check(false);
     }
     private void check(boolean force){
@@ -190,17 +221,24 @@ final class Updates {
             String error="";
             try{
                 if(prefs.contains(key))release=new JSONObject(prefs.getString(key,""));
-                if(force||release==null||System.currentTimeMillis()-prefs.getLong(key+"Time",0)>86400000L){
+                if(offline())error=tr("Offline");
+                else if(force||release==null||System.currentTimeMillis()-prefs.getLong(key+"Time",0)>86400000L){
                     release=latest(dev);
                     prefs.edit().putString(key,release.toString()).putLong(key+"Time",System.currentTimeMillis()).commit();
                 }
-            }catch(Exception e){error=reason(e);}
+            }catch(Exception e){error=tr("Update check failed");}
             boolean cached=false;
             if(release!=null){
                 File target=file(release);
                 boolean newer=UpdateFiles.compare(release.optString("version"),installed)>0;
                 File[] files=dir.listFiles();
-                if(files!=null)for(File f:files)if(!newer||!target.equals(f))f.delete();
+                // Switching channels must not discard a verified, newer APK.
+                Set<File> keep=new HashSet<>();
+                for(String source:new String[]{"dev","stable"})try{
+                    JSONObject saved=new JSONObject(prefs.getString(source,""));
+                    if(UpdateFiles.compare(saved.getString("version"),installed)>0)keep.add(file(saved));
+                }catch(Exception ignored){}
+                if(files!=null)for(File f:files)if(!keep.contains(f))f.delete();
                 try{
                     cached=newer&&UpdateFiles.valid(target,release.optLong("size"),release.optString("hash"));
                     if(!cached)target.delete();
@@ -212,17 +250,19 @@ final class Updates {
             a.runOnUiThread(()->{
                 if(dead)return;
                 busy=false;selected=result;ready=verified;
-                message=result==null?"":UpdateFiles.compare(result.optString("version"),installed)>0?
-                    "v"+result.optString("version")+(ready?" · "+tr("SHA-256 verified"):" "+tr("available")):
-                    tr("Up to date · Latest v")+result.optString("version");
-                if(!failure.isEmpty())message+="\n"+tr("Check failed")+" · "+failure+(result==null?"":"\n"+tr("Using saved release info"));
+                message="";
+                if(result!=null){
+                    String name=result.optString("version");
+                    int comparison=UpdateFiles.compare(name,installed);
+                    if(comparison>0)message=version(name)+" · "+tr(ready?"SHA-256 verified":"Update available");
+                    else if(failure.isEmpty())message=tr(comparison==0?"Up to date":"No newer release")+" · "+version(name);
+                }
+                if(!failure.isEmpty())message+=(message.isEmpty()?"":"\n")+failure+
+                    (result==null?"":" · "+tr("Using saved release info"));
                 render();
-                if(!force)notifyUpdate(result);
+                if(!force&&failure.isEmpty())notifyUpdate(result);
             });
         });
-    }
-    private static String reason(Exception e){
-        return e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();
     }
     private void verify(File f,JSONObject r)throws Exception{
         PackageManager pm=a.getPackageManager();
@@ -240,6 +280,7 @@ final class Updates {
         if(busy||selected==null)return;
         JSONObject r=selected;
         boolean installing=ready;
+        if(!installing&&offline()){message=tr("Offline")+" · "+tr("Try again when connected.");render();return;}
         busy=true;message=ready?tr("Verifying saved APK…"):tr("Downloading v")+r.optString("version")+"…";render();
         IO.execute(()->{
             File f=file(r);
@@ -249,11 +290,18 @@ final class Updates {
                 try{verify(f,r);}catch(Exception ex){f.delete();throw ex;}
                 a.runOnUiThread(()->{
                     if(dead)return;
-                    busy=false;ready=true;message="v"+r.optString("version")+" · "+tr("Verified and saved");render();
+                    busy=false;ready=true;message=version(r.optString("version"))+" · "+tr("Verified and saved");render();
                     if(installing&&dialog.isShowing()&&!a.isFinishing()&&dialog.getWindow().getDecorView().hasWindowFocus())install(r);
                 });
             }catch(Exception e){
-                a.runOnUiThread(()->{busy=false;ready=false;message=tr("Update failed")+" · "+reason(e);render();});
+                android.util.Log.w("TBS","Update verification or download failed",e);
+                String reason=String.valueOf(e.getMessage());
+                boolean invalid=reason.contains("APK")||reason.contains("certificate")||reason.contains("package");
+                a.runOnUiThread(()->{
+                    if(dead)return;
+                    busy=false;ready=false;message=tr(invalid?"The APK could not be verified.":"Download failed")+
+                        (invalid?"":" · "+tr("Check your connection and try again."));render();
+                });
             }
         });
     }
@@ -288,7 +336,7 @@ final class Updates {
                 if(m.group(1)!=null){out.append(m.group(1));style=new StyleSpan(Typeface.BOLD);}
                 else if(m.group(2)!=null){out.append(m.group(2));style=new TypefaceSpan("monospace");}
                 else{
-                    out.append(m.group(3)==null?"View on GitHub":m.group(3));
+                    out.append(m.group(3)==null?tr("View on GitHub"):m.group(3));
                     style=new URLSpan(m.group(4)==null?m.group():m.group(4));
                 }
                 out.setSpan(style,from,out.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);

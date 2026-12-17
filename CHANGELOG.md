@@ -1,3 +1,10 @@
+## 2.19.0
+
+- Show time until a flight in hours and minutes, include dates across midnight and mark saved TAV remarks.
+- Keep the cached board usable offline and refresh on reconnection when automatic updates are enabled.
+- Fix scheduling of pinned flight and widget refreshes on Android 14 and later. Show notification and channel settings next to each pin.
+- Show the last update check, download size and current release notes. Keep verified downloads when switching release channels.
+
 ## 2.18.1
 
 - Show when duty data is unavailable instead of showing a zero workload.

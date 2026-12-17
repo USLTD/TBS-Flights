@@ -17,6 +17,15 @@ emulator -list-avds | grep -Fx board
 emulator -avd board -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect >emulator.log 2>&1 &
 pid=$!
 export ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+# A second APK signed with this test's disposable key exercises the real
+# archive, version, certificate and digest checks without an external release.
+manifest=app/src/main/AndroidManifest.xml
+cp "$manifest" original.xml
+sed -Ei 's/versionName="[^"]+"/versionName="99.0.0-dev.1"/;s/versionCode="[0-9]+"/versionCode="999"/' "$manifest"
+bash build.sh
+mkdir -p app/src/main/res/raw
+cp dist/TBS-Flights.apk app/src/main/res/raw/fixture.bin
+mv original.xml "$manifest"
 python3 - <<'PY'
 from pathlib import Path
 p=Path('app/src/main/java/ge/usltd/tbsflights/TavApi.java')
@@ -37,6 +46,31 @@ p.write_text(s[:a]+'''        JSONArray rows=new JSONArray();
         return new JSONObject().put("flights",rows);
     }
 '''+s[b:])
+# Substitute only the HTTP transport in an isolated copy of the updater.
+import hashlib,json
+binary=Path('app/src/main/res/raw/fixture.bin').read_bytes()
+hash=hashlib.sha256(binary).hexdigest()
+name='TBS-Flights-v99.0.0.apk'
+release=dict(tag_name='v99.0.0-dev.1',prerelease=True,
+             assets=[dict(name=name,state='uploaded',size=len(binary),digest='sha256:'+hash),
+                     dict(name=name+'.sha256',state='uploaded')],
+             body='## 99.0.0\n\n- Check **signed** downloads.\n\n## 98.0.0\n\n- Previous changes.')
+updates=p.with_name('Updates.java')
+source=updates.read_text()
+begin=source.index('    private static InputStream get(')
+end=source.index('    private static String read(',begin)
+source=source[:begin]+'''
+    private static android.content.res.Resources fixture;
+    private static int reads;
+    private static InputStream get(String address)throws IOException{
+        if(address.equals(API+\"/latest\"))throw new IOException(\"fixture offline\");
+        if(address.startsWith(API))return new ByteArrayInputStream(ROWS.getBytes(\"UTF-8\"));
+        if(address.endsWith(\".sha256\"))return new ByteArrayInputStream(CHECKSUM.getBytes(\"UTF-8\"));
+        if(++reads>1)throw new AssertionError(\"Unexpected second APK download\");
+        return fixture.openRawResource(fixture.getIdentifier(\"fixture\",\"raw\",\"ge.usltd.tbsflights\"));
+    }
+'''.replace('ROWS',json.dumps(json.dumps([release]))).replace('CHECKSUM',json.dumps(hash+'  '+name))+source[end:]
+updates.write_text(source.replace('a=activity;','a=activity;fixture=a.getResources();'))
 # Exercise settings round trips and overnight quiet hours on Android's actual JSON implementation.
 activity=p.with_name('MainActivity.java')
 text=activity.read_text()
@@ -68,4 +102,7 @@ adb shell wm density 420
 adb shell wm dismiss-keyguard
 adb shell input keyevent 82
 adb install dist/TBS-Flights.apk
-python3 tests/density.py || { adb logcat -d -s AndroidRuntime:E | tail -40; exit 1; }
+adb shell settings put global animator_duration_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global window_animation_scale 0
+python3 tests/density.py || { adb exec-out screencap -p > "$RUNNER_TEMP/tbs-ui/failure.png"; adb logcat -d -s AndroidRuntime:E | tail -40; exit 1; }

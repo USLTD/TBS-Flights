@@ -19,7 +19,12 @@ final class Journal {
         List<String> parts=new ArrayList<>();
         for(int i=0;i<labels.length;i++)
             if((mask&(i==4?8:1<<Math.min(i,2)))!=0&&!Objects.equals(a.opt(i),b.opt(i)))
-                parts.add(tr(labels[i])+" "+show(a,i)+" → "+show(b,i));
+                {
+                    long from=a.optLong(i),to=b.optLong(i);
+                    boolean same=i>1&&from!=0&&to!=0&&FlightLogic.midnight(from)==FlightLogic.midnight(to);
+                    parts.add(tr(labels[i])+" "+(same?FlightLogic.fmt(from,"HH:mm"):show(a,i))+" → "+
+                            (same?FlightLogic.fmt(to,"HH:mm"):show(b,i)));
+                }
         return android.text.TextUtils.join(" · ",parts);
     }
     static SharedPreferences store(Context c){return c.getSharedPreferences("observations",0);}
@@ -68,7 +73,7 @@ final class Journal {
             if((mask&4)!=0&&(actual==0||f.actual!=null&&f.actual-f.scheduled>=actual*60000L))mask|=8;
             if(delay>0&&Board.eta(f)-f.scheduled<60000L*delay)mask&=~4;
             String message=diff(a,b,mask);
-            if(!message.isEmpty())messages.put(f.key,f.number+" · "+message);
+            if(!message.isEmpty())messages.put(f.key,f.number+" · "+tr(f.arrival?"ARR":"DEP")+" · "+message);
         }
         if(log!=null)ed.putString("events",log.toString()).putInt("unread",unread);
         ed.apply();prune(c,false);
