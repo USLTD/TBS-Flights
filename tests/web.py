@@ -162,7 +162,9 @@ with sync_playwright() as pw:
     assert 'To TLV' in mobile.locator('.flight').first.inner_text()
     assert 'From GYD' in mobile.locator('.flight').nth(1).inner_text()
     assert 'Actual 12:41' in mobile.locator('.flight').first.inner_text()
-    assert mobile.locator('.tile .airline-mark').first.evaluate("el=>getComputedStyle(el).backgroundColor")=='rgb(255, 255, 255)'
+    slate='rgb(48, 59, 73)'
+    color='el=>getComputedStyle(el).backgroundColor'
+    assert mobile.locator('.tile .airline-mark').first.evaluate(color)==slate
     seen=[]
     for mode in ('compact','normal','comfortable'):
         mobile.click('#options')
@@ -179,9 +181,39 @@ with sync_playwright() as pw:
             mobile.locator('.flight').first.click()
             assert 'Estimated' not in mobile.locator('#details').inner_text()
             assert 'Completed' in mobile.locator('#details').inner_text()
+            assert mobile.locator('#logo').evaluate(color)==slate
             capture(mobile,'finished')
+            # When no airline image is available, a local asset exercises the
+            # same image-load listener and zoom without relying on TAV.
+            mobile.evaluate("""async()=>{
+                const logo=document.getElementById('logo');
+                if(!logo.disabled)return;
+                const image=new Image();
+                logo.querySelector('.airline-mark').replaceChildren(image);
+                image.src='./icon-192.png';
+                await image.decode();
+            }""")
+            mobile.click('#logo')
+            assert mobile.locator('#logo.zoom').evaluate(color)==slate
+            capture(mobile,'tail-zoom')
+            mobile.click('#logo')
             mobile.click('#close')
     assert seen[0]>seen[1]>seen[2]>=4,seen
+    mobile.click('#options')
+    mobile.select_option('#density','compact')
+    mobile.click('#prefs .primary')
+    # The first arrival gets a gate, the departure is moved, and another
+    # departure loses its gate. Only an actual change gets a right arrow.
+    revisions=[dict(r) for r in finished]
+    revisions[0]['data']=revisions[0]['data'].replace('"gate": ""','"gate": "100B"',1)
+    revisions[1]['data']=revisions[1]['data'].replace('"gate": "102"','"gate": "104"',1).replace('"gate": "102"','"gate": ""',1)
+    mobile.evaluate(provide_data,[revisions,revisions])
+    mobile.click('#sync')
+    mobile.wait_for_selector('.change')
+    assert mobile.locator('.change').all_text_contents()==['Gate 102 → 104','Gate assigned · 100B','Gate 102 → Not listed']
+    assert mobile.locator('.change > svg').count()==3 and mobile.locator('.transition svg').count()==2
+    capture(mobile,'yellow-notices')
+    print('PASS dark tail tiles, zoom, gate assignment and vector transitions',flush=True)
     android.close()
     page=context.new_page()
     errors=[]
@@ -365,7 +397,10 @@ with sync_playwright() as pw:
     page.wait_for_function("document.querySelector('#details').textContent.includes('111')")
     page.click('#close')
     page.wait_for_selector('.change')
-    assert 'Gate 102 → 111' in page.locator('.change').inner_text()
+    assert 'Gate 102 → 111' in page.locator('.change').text_content()
+    assert '↻' not in page.locator('.change').text_content()
+    assert page.locator('.change .transition svg').count()==3
+    assert page.locator('.tile .airline-mark').first.evaluate(color)==slate
     assert '111' in page.locator('#alerts').inner_text()
     page.click('#stars')
     page.click('#inbox')

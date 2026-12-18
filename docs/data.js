@@ -151,10 +151,15 @@ export function slots(rows,w,now){
   }
   return result;
 }
+export function changeValue(value){
+  if(typeof value==='number')return value;
+  const text=String(value??'').trim();
+  return /^[-–—]$/.test(text)?'':text;
+}
 export function changes(old,f){
   if(!old)return [];
   return [['gate','Gate'],['t','Scheduled'],['est','Estimated'],['actual','Actual'],['remark','Status']]
-    .filter(([key])=>old[key]!==f[key]).map(([key,label])=>[label,old[key],f[key]]);
+    .filter(([key])=>changeValue(old[key])!==changeValue(f[key])).map(([key,label])=>[label,old[key],f[key]]);
 }
 export function shouldAlert(fields,rule={},f){
   return fields.some(([k])=>{

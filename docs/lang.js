@@ -1,4 +1,6 @@
 const words={
+  "Gate assigned": "გასასვლელი განისაზღვრა",
+  "Not listed": "მითითებული არ არის",
   "Arrivals": "ჩამოფრენები",
   "Departures": "გაფრენები",
   "Yesterday": "გუშინ",

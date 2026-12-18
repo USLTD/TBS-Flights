@@ -2,7 +2,7 @@ import {flag,quiet,report,download,spreadsheet,config,validate} from './duty.js'
 import {ka,tr,duration,countdown} from './lang.js';
 import {setup,offlineStatus} from './install.js';
 import {paths} from './icons.js';
-import {dutyDate,sectorAt,nextDuty,exchange,iso,fromISO,DAY,outlook,activity,spans,slots,changes,shouldAlert,period,flights,open,included,counts,stamp,clock,date} from './data.js';
+import {dutyDate,sectorAt,nextDuty,exchange,iso,fromISO,DAY,outlook,activity,spans,slots,changeValue,changes,shouldAlert,period,flights,open,included,counts,stamp,clock,date} from './data.js';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const icon=name=>'<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="'+(name==='plane'?'currentColor':'none')+'">'+paths[name].map(d=>'<path d="'+d+'"/>').join('')+'</svg>';
@@ -222,10 +222,20 @@ function combine(w){
   return {at:Math.min(a.at,b.at),rows:[...unique.values()].sort((x,y)=>x.t-y.t)};
 }
 function desc(fields){
-  return fields.map(([label,a,b])=>{
-    const format=v=>!v?'—':typeof v==='number'?(a&&b&&date(a)===date(b)?clock(v):stamp(v)):tr(String(v));
-    return tr(label)+' '+format(a)+' → '+format(b);
-  }).join(' · ');
+  return fields.map(([label,from,to])=>{
+    const a=changeValue(from),b=changeValue(to);
+    if(a===b)return '';
+    const format=v=>typeof v==='number'?(a&&b&&iso(a)===iso(b)?clock(v):stamp(v)):tr(v);
+    if(!a)return tr(label==='Gate'?'Gate assigned':label)+' · '+format(b);
+    return tr(label)+' '+format(a)+' → '+(b?format(b):tr('Not listed'));
+  }).filter(Boolean).join(' · ');
+}
+function changeNotice(fields){
+  const message=desc(fields);
+  if(!message)return '';
+  // Retain the arrow as text for copying and screen readers.
+  const arrow=' <span class="transition"><span>→</span>'+icon('transition')+'</span> ';
+  return '<small class="change">'+icon('refresh')+'<span>'+esc(message).replaceAll(' → ',arrow)+'</span></small>';
 }
 const extra=$('extra'),body=extra.querySelector('.settings');
 function panel(title,html){
@@ -450,7 +460,7 @@ function row(f,i,w,stale){
   const scheduled=primary!==f.t?'<small>'+tr('Sched.')+' '+localTime(f.t,when)+'</small>':'';
   const estimate=!actual&&f.est&&f.est!==primary&&f.est!==f.t?'<small class="estimate">'+tr('Est.')+' '+localTime(f.est,when)+'</small>':'';
   const eta=prefs.showEta&&open(f)&&!f.actual?'<small class="countdown '+(due+60000<=now?'warn':'')+'">'+countdown(due,now)+'</small>':'';
-  const changes=f.delta?.length?'<small class="change">↻ '+esc(desc(f.delta))+'</small>':'';
+  const changes=f.delta?.length?changeNotice(f.delta):'';
   const meta=(prefs.showCheck&&f.checkin?pill(f.checkin,'counter','',tr('Check-in')+' '+f.checkin):'')+
     (prefs.showBags&&f.carousel?pill(f.carousel,'baggage','',tr('Carousel')+' '+f.carousel):'')+
     (prefs.showGate&&f.gate?pill(f.gate,'gate','',tr('Gate')+' '+f.gate):'');
