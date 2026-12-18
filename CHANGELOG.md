@@ -1,3 +1,8 @@
+## 2.19.1
+
+- Keep Changes, Filters, Report and saved filters visible on narrow screens. Actions wrap to fit text size and language.
+- Align the count badges and shorten same-day passenger windows. Show each sector on its own line for shared flights.
+
 ## 2.19.0
 
 - Show time until a flight in hours and minutes, include dates across midnight and mark saved TAV remarks.

@@ -61,6 +61,8 @@ def measure():
 launch()
 normal=measure()
 capture('normal')
+# Report must be reachable without first guessing a sideways gesture.
+assert bounds(find('Report'))[2] <= 1080
 for mode in ['Compact','Comfortable','Normal']:
     tap('Options')
     if mode=='Compact':capture('options')
@@ -95,6 +97,8 @@ assert find('Opening 09:50').get('text')=='09:50'
 x0,_,x1,_=bounds(find('Check-in 30'))
 assert 0<x1-x0<240, (x0,x1)
 find('Gate 101')
+find('Filters')
+find('Report')
 capture('shared')
 print('PASS distinct clock values and compact counter',flush=True)
 flight=next(n for n in screen().iter('node') if 'G9999' in n.get('text',''))
@@ -110,6 +114,8 @@ print('PASS shared departure deduplication, independent totals and quick actions
 # background job and in-app history. Verify the allowed state after a grant.
 tap('Scheduled 11:50')
 find('Counted as')
+find('SHJ')
+wait_for_text('09:50 – 11:50')
 capture('route')
 visible('Pin flight')
 tap('Pin flight')
@@ -170,3 +176,21 @@ wait_for_text('SHA-256 verified')
 find('Install')
 capture('cached')
 print('PASS verified APK, install settings, cached retry after restart',flush=True)
+
+
+launch()
+tap('Options')
+tap('ქართული')
+tap('Apply')
+time.sleep(1)
+wait_for_text('დარჩა')
+find('ანგარიში')
+capture('ka')
+adb('wm','size','840x1850')
+launch()
+wait_for_text('დარჩა')
+for label in ['ანგარიში','ფილტრები','ცვლილებები']:
+    x,y,r,b=bounds(wait_for_text(label))
+    assert 0<=x<r<=840 and 0<=y<b<=1850 and r-x>=110,(label,x,y,r,b)
+capture('ka-narrow')
+print('PASS English and Georgian controls at 411 dp and Georgian at 320 dp',flush=True)

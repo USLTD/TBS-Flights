@@ -52,8 +52,9 @@ public final class MainActivity extends Activity {
         return connectivity!=null&&connectivity.getActiveNetwork()==null;
     }
     private void connectionChanged(){
-        if(!active||offline==disconnected())return;
-        offline=!offline;
+        boolean lost=disconnected();
+        if(!active||offline==lost)return;
+        offline=lost;
         if(!offline&&(auto||snapshot==null)){refresh();return;}
         render();
     }
@@ -227,14 +228,33 @@ public final class MainActivity extends Activity {
         add(header,periods);
         LinearLayout dates=row();window=text("",12,muted,true);leading(window,"calendar",muted,13);weighted(dates,window);window.setOnClickListener(v->calendar());window.setMinHeight(dp(32));window.setGravity(Gravity.CENTER_VERTICAL);sync=badge("—","refresh",muted,10);dates.addView(sync);sync.setMaxWidth(dp(116));sync.setMinHeight(dp(30));sync.setOnClickListener(v->syncInfo());add(header,dates);
         stats=new CountRow("Remaining",null,fg,true);arrStats=new CountRow("ARR","arrive",arrivalColor,false);depStats=new CountRow("DEP","depart",departureColor,false);add(header,stats);add(header,arrStats);add(header,depStats);
-        LinearLayout metrics=row();metrics.setPadding(0,dp(3),0,dp(2));totals=new TextView[]{badge("— total","list",muted,11),badge("— done","check",departureColor,11),badge("— cancel","cancel",0xffd84a4a,11),badge("— divert","divert",0xffb07830,11)};for(TextView t:totals)cell(metrics,t,1);
+        Configuration cfg=getResources().getConfiguration();
+        float readableWidth=cfg.screenWidthDp/cfg.fontScale;
+        boolean splitMetrics=readableWidth<(Ui.ka?560:315);
+        boolean withIcons=splitMetrics||readableWidth>=sizeFor(348,390,458);
+        LinearLayout metrics=col();
+        metrics.setPadding(0,dp(3),0,dp(2));
+        totals=new TextView[4];
+        String[] symbols={"list","check","cancel","divert"};
+        int[] colors={muted,departureColor,0xffd84a4a,0xffb07830};
+        LinearLayout line=null;
+        for(int i=0;i<totals.length;i++){
+            if(i==0||splitMetrics&&i==2){
+                line=row();
+                if(i>0)line.setPadding(0,dp(3),0,0);
+                add(metrics,line);
+            }
+            TextView metric=badge("—",withIcons?symbols[i]:null,colors[i],11);
+            totals[i]=metric;
+            cell(line,metric,1);
+            metric.getLayoutParams().height=ViewGroup.LayoutParams.MATCH_PARENT;
+        }
         metrics.setOnClickListener(v->surface(new AlertDialog.Builder(this).setTitle(tr("Count details"))
             .setMessage(tr("Counted includes remaining, completed, cancelled and diverted flights. Check-in open, boarding and last call are separate. Gate closed is excluded.")+"\n\n"+tr("Active includes remaining flights and the three separate groups."))
             .setPositiveButton(tr("Close"),null).show()));
         add(header,metrics);
         summaryPanel=header;
-        Configuration cfg=getResources().getConfiguration();
-        boolean smallScreen=cfg.screenHeightDp/cfg.fontScale<500;
+        boolean smallScreen=cfg.screenHeightDp/cfg.fontScale<(splitMetrics?590:500);
         if(!smallScreen)add(root,header);
         miniBar=row();miniBar.setBackgroundColor(headerBg);miniBar.setVisibility(View.GONE);
         mini=text("",12,fg,true);pad(mini,7);weighted(miniBar,mini);
@@ -254,8 +274,7 @@ public final class MainActivity extends Activity {
         add(header,actions);
         outlook.setOnClickListener(v->chart());
         pinned.setOnClickListener(v->{slotStart=0;preset=null;onlyPins=!onlyPins;badgeFilter="";folded.clear();render();});
-        HorizontalScrollView rail=new HorizontalScrollView(this);
-        strip=row();rail.addView(strip);add(header,rail);toolbar();
+        strip=new ToolStrip();add(header,strip);toolbar();
         groupButton.setOnClickListener(v->{grouped=!grouped;folded.clear();prefs.edit().putBoolean("grouped",grouped).apply();render();});
         clearBadge=badge("","close",arrivalColor,12);
         clearBadge.setMinHeight(dp(35));
@@ -409,14 +428,20 @@ public final class MainActivity extends Activity {
     }
     private void detailField(LinearLayout body,String label,String value,String glyph){
         if(value.trim().isEmpty())return;
-        LinearLayout field=row();
-        field.setPadding(0,dp(5),0,dp(5));
         TextView key=text(label,14,muted,false);
         leading(key,glyph,muted,17);
-        weighted(field,key);
-        TextView data=text(value,16,fg,true);
-        data.setGravity(Gravity.END);
-        weighted(field,data);
+        TextView data=text(value,15,fg,true);
+        Configuration cfg=getResources().getConfiguration();
+        boolean stack=label.equals("Flight notes")||cfg.screenWidthDp/cfg.fontScale<345&&
+            (value.length()>12||tr(label).length()>14);
+        LinearLayout field=stack?col():row();
+        field.setPadding(0,dp(5),0,dp(5));
+        if(stack){
+            add(field,key);data.setPadding(dp(22),dp(3),0,0);add(field,data);
+        }else{
+            data.setGravity(Gravity.END);
+            cell(field,key,1);cell(field,data,1.25f);
+        }
         add(body,field);
     }
     private void details(Flight f){
@@ -532,10 +557,15 @@ public final class MainActivity extends Activity {
         detailField(body,"Counted as",category(s.state),"list");
         long dateOfDuty=range(System.currentTimeMillis()).date;
         String duties=secondOnly.contains(f.key)?"":dutyLabel(dateOfDuty);
-        if(common.contains(f.key)||secondOnly.contains(f.key))duties+=(duties.isEmpty()?"":" / ")+dutyLabel(dateOfDuty+FlightLogic.DAY);
+        if(common.contains(f.key)||secondOnly.contains(f.key))
+            duties+=(duties.isEmpty()?"":"\n")+dutyLabel(dateOfDuty+FlightLogic.DAY);
         detailField(body,"Included in",duties,"calendar");
-        if(f.arrival)detailField(body,"Scheduled arrival",time(f.scheduled),"arrive");
-        else detailField(body,"Passenger window",time(Board.activity(prefs,f))+" → "+time(Math.max(f.scheduled,f.estimated==null?0:f.estimated)),"clock");
+        if(!f.arrival){
+            long open=Board.activity(prefs,f),end=Math.max(f.scheduled,Board.eta(f));
+            String span=FlightLogic.midnight(open)==FlightLogic.midnight(end)
+                ?time(open)+" – "+clock(end):time(open)+" →\n"+time(end);
+            detailField(body,"Passenger window",span,"clock");
+        }
         JSONObject annotation=DutyData.note(prefs,f);
         detailField(body,"Aircraft type",DutyData.type(annotation,f),"plane");
         detailField(body,"Registration",DutyData.reg(annotation,f),"plane");
@@ -702,16 +732,23 @@ public final class MainActivity extends Activity {
         progress.setVisibility(busy?View.VISIBLE:View.INVISIBLE);refresh.setEnabled(!busy);refresh.setAlpha(busy?0.45f:1f);boolean hasFilter=!airline.isEmpty()||!route.isEmpty()||!flight.isEmpty();filter.setImageDrawable(icon(hasFilter?"settings_active":"settings",hasFilter?0xffffdc85:Color.WHITE,24));filter.setContentDescription(hasFilter?tr("Options — filters active"):tr("Options"));if(Build.VERSION.SDK_INT>=26)filter.setTooltipText(filter.getContentDescription());
 
         periods.setVisibility(handover?View.GONE:View.VISIBLE);
-        combined.setText(handover?tr("Single duty"):tr("Two-duty timeline"));
+        combined.setText(tr(handover?"1 duty":"2 duties"));
+        combined.setContentDescription(tr(handover?"Single duty":"Two-duty timeline"));
         sharedOnly.setVisibility(handover?View.VISIBLE:View.GONE);
-        sharedOnly.setText((shared?"✓ ":"")+tr("Shared flights only"));
-        sort.setText("↕ "+tr(prefs.getBoolean("activity",true)?"Passenger activity":"Schedule"));
+        sharedOnly.setText((shared?"✓ ":"")+tr("Shared only"));
+        sharedOnly.setContentDescription(tr("Shared flights only"));
+        sharedOnly.setSelected(shared);
+        boolean activity=prefs.getBoolean("activity",true);
+        sort.setText("↕ "+tr(activity?"Activity":"Schedule"));
+        sort.setContentDescription(tr(activity?"Passenger activity":"Scheduled time"));
         inbox.setText(tr("Changes")+" · "+Journal.unread(this));
         String label=slotStart!=0?time(slotStart)+" → "+clock(slotEnd):!badgeFilter.isEmpty()?badgeFilter:preset!=null?tr(preset.optString(0)):query;
         clearBadge.setVisibility(label.isEmpty()?View.GONE:View.VISIBLE);clearBadge.setText(label);
         workload.clear();common.clear();secondOnly.clear();
         pinned.setText((onlyPins?"★ ":"☆ ")+tr("Pinned"));
-        groupButton.setText((grouped?"✓ ":"")+tr("Group by hour"));
+        groupButton.setText((grouped?"✓ ":"")+tr("By hour"));
+        groupButton.setContentDescription(tr("Group by hour"));
+        groupButton.setSelected(grouped);
         outlook.setEnabled(snapshot!=null);
         outlook.setText(tr("Outlook"));
         FlightLogic.Outlook plan=new FlightLogic.Outlook(prefs.getInt("arrival",30));
@@ -826,7 +863,8 @@ public final class MainActivity extends Activity {
     private JSONArray preset;
     private String query="";
     private TextView mini,jump,inbox,sort,combined,sharedOnly;
-    private LinearLayout strip,summaryPanel,miniBar;
+    private ToolStrip strip;
+    private LinearLayout summaryPanel,miniBar;
     private RadioGroup periods;
     private ArrayList<Flight> workload=new ArrayList<>(),displayed=new ArrayList<>();
     private long calendarDate,incomingDate;
@@ -1217,8 +1255,57 @@ public final class MainActivity extends Activity {
             d.dismiss();toolbar();choose(p);
         }));
     }
+    // Fit whole actions to the measured text. Saved filters, Georgian and large
+    // fonts can add lines without hiding actions behind a horizontal gesture.
+    private final class ToolStrip extends ViewGroup {
+        ToolStrip(){super(MainActivity.this);}
+        private final ArrayList<android.graphics.Rect> cells=new ArrayList<>();
+        @Override protected void onMeasure(int widthSpec,int heightSpec){
+            int width=MeasureSpec.getSize(widthSpec),count=getChildCount();
+            while(cells.size()<count)cells.add(new android.graphics.Rect());
+            int y=0;
+            for(int start=0;start<count;){
+                int end=start,used=0,height=0,visible=0;
+                while(end<count){
+                    View child=getChildAt(end);
+                    if(child.getVisibility()!=GONE){
+                        child.measure(MeasureSpec.makeMeasureSpec(width,MeasureSpec.AT_MOST),
+                                      MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED));
+                        if(visible>0&&used+child.getMeasuredWidth()>width)break;
+                        used+=child.getMeasuredWidth();visible++;
+                        height=Math.max(height,child.getMeasuredHeight());
+                    }
+                    end++;
+                }
+                int x=0,space=width-used;
+                for(int i=start;i<end;i++){
+                    View child=getChildAt(i);
+                    if(child.getVisibility()==GONE)continue;
+                    int extra=space/visible--,w=child.getMeasuredWidth()+extra;
+                    space-=extra;
+                    child.measure(MeasureSpec.makeMeasureSpec(w,MeasureSpec.EXACTLY),
+                                  MeasureSpec.makeMeasureSpec(height,MeasureSpec.EXACTLY));
+                    cells.get(i).set(x,y,x+w,y+height);x+=w;
+                }
+                start=end;y+=height;
+            }
+            setMeasuredDimension(width,resolveSize(y,heightSpec));
+        }
+        @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom){
+            for(int i=0;i<getChildCount();i++){
+                View child=getChildAt(i);
+                if(child.getVisibility()==GONE)continue;
+                android.graphics.Rect cell=cells.get(i);
+                child.layout(cell.left,cell.top,cell.right,cell.bottom);
+            }
+        }
+    }
     private TextView tool(String label,View.OnClickListener action){
-        TextView b=text(label,12,arrivalColor,true);pad(b,9);b.setOnClickListener(action);strip.addView(b);return b;
+        TextView b=text(label,12,arrivalColor,true);
+        b.setGravity(Gravity.CENTER);b.setMinHeight(dp(sizeFor(34,38,44)));b.setMinWidth(dp(48));
+        b.setPadding(dp(6),dp(4),dp(6),dp(4));
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x337f9fbd),null,shape(Color.WHITE,0,5)));
+        b.setOnClickListener(action);strip.addView(b);return b;
     }
     private void toolbar(){
         strip.removeAllViews();
@@ -1272,11 +1359,6 @@ public final class MainActivity extends Activity {
                 if(pendingRender){pendingRender=false;post(MainActivity.this::render);}
             }
             if(action==MotionEvent.ACTION_DOWN){
-                if(getFirstVisiblePosition()==0){
-                    android.graphics.Rect bounds=new android.graphics.Rect();
-                    strip.getGlobalVisibleRect(bounds);
-                    if(bounds.contains((int)e.getRawX(),(int)e.getRawY())){tracking=false;return super.dispatchTouchEvent(e);}
-                }
                 touching=true;
                 x=e.getX();y=e.getY();atTop=!canScrollVertically(-1);tracking=true;
             }
