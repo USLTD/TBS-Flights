@@ -234,8 +234,10 @@ function changeNotice(fields){
   const message=desc(fields);
   if(!message)return '';
   // Retain the arrow as text for copying and screen readers.
-  const arrow=' <span class="transition"><span>→</span>'+icon('transition')+'</span> ';
-  return '<small class="change">'+icon('refresh')+'<span>'+esc(message).replaceAll(' → ',arrow)+'</span></small>';
+  const arrow='<span class="transition"><span>→</span>'+icon('transition')+'</span>';
+  // Wrap each arrow with the first word of its new value, even in long status lists.
+  const body=esc(message).replace(/ → (\S+)/g,' <span class="change-value">'+arrow+' $1</span>');
+  return '<small class="change">'+icon('refresh')+'<span>'+body+'</span></small>';
 }
 const extra=$('extra'),body=extra.querySelector('.settings');
 function panel(title,html){

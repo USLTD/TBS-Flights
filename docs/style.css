@@ -282,6 +282,7 @@ nav button,.quick button,.hour{min-height:var(--control)}
 .end small,.flight .change{font-size:var(--badge);line-height:1.25}
 .flight .change{grid-column:2/-1;display:flex;gap:4px;align-items:baseline;line-height:1.35}
 .change>svg{align-self:flex-start;margin-top:.09em}
+.change .change-value{display:inline-block;max-width:100%;overflow-wrap:anywhere}
 .change .transition{display:inline-block;position:relative;vertical-align:-.18em;line-height:1}
 .change .transition svg{display:block;stroke-width:2.4}
 .change .transition span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}

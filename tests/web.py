@@ -187,7 +187,9 @@ with sync_playwright() as pw:
             # same image-load listener and zoom without relying on TAV.
             mobile.evaluate("""async()=>{
                 const logo=document.getElementById('logo');
-                if(!logo.disabled)return;
+                const original=logo.querySelector('img');
+                if(original)try{await original.decode()}catch{}
+                if(!logo.disabled||original?.naturalWidth)return;
                 const image=new Image();
                 logo.querySelector('.airline-mark').replaceChildren(image);
                 image.src='./icon-192.png';
@@ -598,6 +600,12 @@ with sync_playwright() as pw:
     for width in (320,360,390,768):
         page.set_viewport_size(dict(width=width,height=740))
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        assert page.locator('.change-value').evaluate_all('''nodes=>nodes.length>=3&&nodes.every(el=>{
+            const range=document.createRange();
+            range.selectNodeContents(el.lastChild);
+            const label=range.getBoundingClientRect(),arrow=el.querySelector('svg').getBoundingClientRect();
+            return Math.abs(label.top+label.height/2-arrow.top-arrow.height/2)<5;
+        })''')
     page.set_viewport_size(dict(width=360,height=780))
     capture(page,'georgian')
     for width in (320,390,600):
