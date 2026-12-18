@@ -44,6 +44,10 @@ export function offlineStatus(){
   $('prepare').textContent=saving?tr('Saving…'):!navigator.onLine?tr('Offline'):shifts.every(Boolean)?tr('Refresh both duties'):tr('Save both duties offline');
 }
 let registration,checking=false;
+function showUpdate(){
+  $('upgrade').hidden=false;
+  updateState();
+}
 function updateState(label){
   const ready=!$('upgrade').hidden;
   $('checkApp').textContent=tr(ready?'Reload':'Check for updates');
@@ -56,15 +60,18 @@ async function checkApp(){
   checking=true;updateState('Checking for updates…');
   let label='Update check failed';
   try{
+    const previous=registration.active;
     await registration.update();
-    const worker=registration.installing||registration.waiting;
+    const worker=registration.installing||registration.waiting||
+      (registration.active!==previous?registration.active:null);
     if(worker)await new Promise(resolve=>{
       const done=()=>{clearTimeout(timer);worker.removeEventListener('statechange',onstate);resolve()};
       const onstate=()=>{if(['activated','redundant'].includes(worker.state))done()};
       const timer=setTimeout(done,12000);
       worker.addEventListener('statechange',onstate);onstate();
     });
-    if(!worker||worker.state==='activated')label='Up to date';
+    if(!worker)label='Up to date';
+    else if(worker.state==='activated'&&previous&&worker!==previous)showUpdate();
   }catch{}
   finally{checking=false;updateState(label)}
 }
@@ -78,15 +85,28 @@ async function register(){
   }
   $('reload').onclick=()=>location.reload();
   const sw=navigator.serviceWorker;
-  let controlled=!!sw.controller;
+  let current=sw.controller;
   sw.addEventListener('controllerchange',()=>{
-    if(controlled)$('upgrade').hidden=false;
-    controlled=true;updateState();
+    if(current&&sw.controller&&sw.controller!==current)showUpdate();
+    current=sw.controller;
   });
   try{
     const existing=await sw.getRegistration();
     if(!existing||navigator.onLine)try{await sw.register('./sw.js',{updateViaCache:'none'})}catch(e){if(!existing)throw e}
     registration=await sw.ready;
+    // A replacement can activate before controllerchange reaches this tab.
+    // Ignore first installation, and never offer to reload an incomplete shell.
+    function watchReplacement(){
+      const next=registration.installing||registration.waiting;
+      if(!next||!registration.active||next===registration.active)return;
+      const changed=()=>{
+        if(next.state==='activated')showUpdate();
+        if(['activated','redundant'].includes(next.state))next.removeEventListener('statechange',changed);
+      };
+      next.addEventListener('statechange',changed);changed();
+    }
+    registration.addEventListener('updatefound',watchReplacement);
+    watchReplacement();
     updateState();
     const check=()=>{if(navigator.onLine&&!document.hidden)registration.update().catch(()=>{})};
     setInterval(check,3600000);

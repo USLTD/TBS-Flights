@@ -6,8 +6,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*args): pass
     upgrade=False
     def do_GET(self):
-        if self.path=='/docs/sw.js' and Handler.upgrade:
-            data=shell.replace('-shell-','-shell-test-').encode()
+        if self.path=='/docs/sw.js':
+            print('Serving', 'replacement' if Handler.upgrade else 'original', 'service worker',flush=True)
+            data=(shell.replace("prefix+'-shell-","prefix+'-shell-test-",1) if Handler.upgrade else shell).encode()
             self.send_response(200)
             self.send_header('Content-Type','application/javascript')
             self.send_header('Cache-Control','no-store')
@@ -64,7 +65,9 @@ def respond(route):
         return route.fulfill(status=204,headers=headers)
     route.fulfill(json=fixture('>ARR<' in route.request.post_data,'16.12.2026'),headers=headers)
 
-server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Handler)
+class Server(http.server.ThreadingHTTPServer):
+    request_queue_size=64  # The entire app shell is requested concurrently.
+server=Server(('127.0.0.1',0),Handler)
 threading.Thread(target=server.serve_forever,daemon=True).start()
 with sync_playwright() as pw:
     browser=getattr(pw,sys.argv[1]).launch()
@@ -119,7 +122,8 @@ with sync_playwright() as pw:
     capture(page,'install')
     # Once WebKit is controlled by a worker, requests can bypass Playwright routes.
     # Supply the two date ranges inside the page for the explicit offline download.
-    page.evaluate("""responses => {
+    fixtures=[[fixture(arr,date) for arr in (True,False)] for date in ('16.12.2026','17.12.2026')]
+    provide_data="""responses => {
         const original=window.fetch;
         window.fetch=(url,opts)=>{
             if(!String(url).endsWith('/flights'))return original(url,opts);
@@ -128,7 +132,9 @@ with sync_playwright() as pw:
             const leg=xml.includes('>ARR<')?0:1;
             return Promise.resolve(new Response(JSON.stringify(responses[day][leg])));
         };
-    }""",[[fixture(arr,date) for arr in (True,False)] for date in ('16.12.2026','17.12.2026')])
+    }"""
+    page.evaluate(provide_data,fixtures)
+    page.add_init_script('('+provide_data+')('+json.dumps(fixtures)+')')
     capture(page,'offline-setup')
     page.click('#prepare')
     page.wait_for_function("document.querySelector('#result').textContent.includes('Both schedules saved')")
@@ -145,18 +151,31 @@ with sync_playwright() as pw:
     assert page.is_hidden('#upgrade')
     page.click('#options')
     page.wait_for_selector('#checkApp:enabled')
-    page.click('#checkApp')
-    page.wait_for_function("document.querySelector('#appState').textContent==='Up to date'")
-    page.click('#prefs .primary')
-    # Supply a real replacement worker and wait until its new cache is active.
+    # Publish an actual replacement. Reload through the app, then verify that
+    # the new shell still has the schedules and detects a no-op update.
     Handler.upgrade=True
-    page.click('#options')
     page.click('#checkApp')
-    page.wait_for_function("!document.querySelector('#upgrade').hidden")
+    try:
+        page.wait_for_function("!document.querySelector('#upgrade').hidden",timeout=25000)
+    except Exception:
+        print(page.evaluate("""async()=>{const r=await navigator.serviceWorker.ready;
+          return [document.querySelector('#appState').textContent,await caches.keys(),
+                  r.installing?.state,r.waiting?.state,r.active?.state]}"""))
+        raise
     page.wait_for_function("document.querySelector('#checkApp').textContent==='Reload'")
     assert page.evaluate("async()=> (await caches.keys()).some(k=>k.includes('-shell-test-'))")
     capture(page,'upgrade')
+    with page.expect_navigation(wait_until='domcontentloaded'):
+        page.click('#checkApp')
+    page.wait_for_selector('.flight')
+    assert page.is_hidden('#upgrade')
+    assert page.evaluate("JSON.parse(localStorage.getItem('tbs.v1.schedules')).length===2")
+    page.click('#options')
+    page.wait_for_selector('#checkApp:enabled')
+    page.click('#checkApp')
+    page.wait_for_function("document.querySelector('#appState').textContent==='Up to date'",timeout=25000)
     page.click('#prefs .primary')
+    print('PASS replacement activated, reload retained both schedules, no pending update')
     page.evaluate("window.dispatchEvent(new Event('appinstalled'))")
     assert page.is_hidden('#install')
     assert page.locator('.flight').count()==8
