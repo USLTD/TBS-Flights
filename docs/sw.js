@@ -1,5 +1,5 @@
 const prefix='tbs-flights-'+self.registration.scope;
-const shell=prefix+'-shell-19',logos=prefix+'-logos';
+const shell=prefix+'-shell-20',logos=prefix+'-logos';
 const assets=['./','./index.html','./app.js','./lang.js','./install.js','./maskable.png','./data.js','./duty.js','./style.css','./icons.js','./manifest.webmanifest','./apple-touch-icon.png','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const cache=await caches.open(shell);
@@ -25,8 +25,11 @@ async function logo(req){
       }catch{}
     }
     return res;
-  }catch{return Response.error()}
-  finally{clearTimeout(timeout)}
+  }catch{
+    // Keep the inline plane and let the next refresh retry. A network error
+    // response from a worker also raises a page error in WebKit.
+    return new Response(null,{status:204,headers:{'Cache-Control':'no-store'}});
+  }finally{clearTimeout(timeout)}
 }
 self.addEventListener('fetch',e=>{
   const req=e.request;
