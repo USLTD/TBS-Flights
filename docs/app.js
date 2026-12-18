@@ -456,10 +456,10 @@ function row(f,i,w,stale){
     (prefs.showGate&&f.gate?pill(f.gate,'gate','',tr('Gate')+' '+f.gate):'');
   const route='<span class="'+dir(f)+'">'+icon(f.arr?'arrive':'depart')+esc(endpoint(f))+'</span>';
   return '<button class="flight" data-row="'+i+'"><span class="tile">'+mark(f)+'</span>'+
-    '<span class="main"><b>'+(pins.has(f.key)?'★ ':'')+esc(f.num)+' '+route+'</b>'+
+    '<span class="main"><span class="identity"><b>'+(pins.has(f.key)?'★ ':'')+esc(f.num)+' '+route+'</b>'+eta+'</span>'+
     '<span class="meta">'+status(f,stale)+meta+'</span>'+sharedTag+'</span>'+
     '<span class="end"><strong aria-label="'+tr(label)+' '+localTime(primary,when)+'">'+prefix+localTime(primary,when)+'</strong>'+
-    scheduled+estimate+eta+'</span>'+changes+'</button>';
+    scheduled+estimate+'</span>'+changes+'</button>';
 }
 function render(){
   if(touched){moving=true;return}
@@ -596,8 +596,8 @@ function details(f){
   const fact=(key,v)=>v?'<div class="line fact"><span>'+key+'</span><b>'+esc(v)+'</b></div>':'';
   const ref=f.actual||f.est,delta=ref?Math.trunc((ref-f.t)/60000):0;
   const d=$('details'),snap=cached(windowNow());
-  d.innerHTML='<div class="hero"><div class="brand"><button id="logo" disabled aria-label="'+tr("Expand airline logo")+'">'+mark(f)+'</button><div><strong>'+esc(f.num)+'</strong><small>'+esc(f.airline)+'</small></div><button id="close" aria-label="'+tr("Close")+'">'+icon('close')+'</button></div>'+
-    '<div class="route">'+(f.arr?other:tbs)+'<span></span>'+icon('plane')+'<span></span>'+(f.arr?tbs:other)+'</div></div>'+
+  d.innerHTML='<div class="brand"><button id="logo" disabled aria-label="'+tr("Expand airline logo")+'">'+mark(f)+'</button><div><strong>'+esc(f.num)+'</strong><small>'+esc(f.airline)+'</small></div><button id="close" aria-label="'+tr("Close")+'">'+icon('close')+'</button></div>'+
+    '<div class="hero"><div class="route">'+(f.arr?other:tbs)+'<span></span>'+icon('plane')+'<span></span>'+(f.arr?tbs:other)+'</div></div>'+
     '<div class="settings"><div class="line"><b>'+date(f.t)+(f.arr?' · '+tr('Arrival'):' · '+tr('Departure'))+'</b>'+status(f,staleData(snap))+'</div>'+
     (snap?'<small class="lastReport">'+tr('Last sync')+' · '+stamp(snap.at)+' · '+tr('Tbilisi time')+'</small>':'')+'<div class="times">'+time(tr('Scheduled'),f.t)+(f.actual||ref&&ref!==f.t?time(f.actual?tr('Actual'):tr('Estimated'),ref):'')+'</div>'+
     (delta?'<div class="line fact">'+tr("Difference")+pill((delta>0?'+':'−')+duration(delta),'clock',delta>0?'delay':'done')+'</div>':'')+
@@ -621,7 +621,10 @@ function details(f){
   labelPin();
   pin.onclick=()=>{togglePin(f);labelPin();render()};
   $('close').onclick=()=>d.close();
-  $('logo').onclick=e=>e.currentTarget.setAttribute('aria-pressed',e.currentTarget.classList.toggle('zoom'));
+  $('logo').onclick=e=>{
+    d.scrollTop=0;
+    e.currentTarget.setAttribute('aria-pressed',e.currentTarget.classList.toggle('zoom'));
+  };
   if(!d.open)d.showModal();
   d.scrollTop=0;
 }

@@ -163,8 +163,9 @@ with sync_playwright() as pw:
         print('AMOLED',mode,'full flights',n,flush=True)
         seen.append(n)
         capture(mobile,'dense-'+mode)
+        assert mobile.locator('.flight .meta').first.evaluate("el=>Math.max(...[...el.children].map(x=>x.offsetTop))-Math.min(...[...el.children].map(x=>x.offsetTop))<=1"),mode
+        assert mobile.locator('#metrics .pill').evaluate_all("els=>els.every(el=>el.clientHeight<30)"),mode
         if mode=='normal':
-            assert mobile.locator('.flight .meta').first.evaluate("el=>Math.max(...[...el.children].map(x=>x.offsetTop))-Math.min(...[...el.children].map(x=>x.offsetTop))<=1")
             mobile.locator('.flight').first.click()
             assert 'Estimated' not in mobile.locator('#details').inner_text()
             assert 'Completed' in mobile.locator('#details').inner_text()
@@ -547,7 +548,12 @@ with sync_playwright() as pw:
         for opener,dialog,close in [('.flight','#details','#close'),('#calendar','#extra','#extra .bar button'),('#options','#prefs','#prefs .bar button'),('#outlook','#info','#info .bar button')]:
             page.locator(opener).first.click()
             assert page.locator(dialog).evaluate("el=>el.scrollWidth<=el.clientWidth+1"),(width,dialog)
-            if width==320:capture(page,'ka-'+dialog[1:])
+            if width==320:
+                capture(page,'ka-'+dialog[1:])
+                if dialog=='#details':
+                    assert page.locator('#alarm').evaluate("el=>el.clientHeight<=40")
+                    page.evaluate("document.querySelector('#details').scrollTop=1000")
+                    assert page.locator('#close').evaluate("el=>el.getBoundingClientRect().top>=el.closest('dialog').getBoundingClientRect().top-1")
             page.click(close)
     print('PASS offline clock transitions, notifications, update checks and Georgian dialogs',flush=True)
     assert not errors,errors

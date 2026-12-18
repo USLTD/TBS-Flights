@@ -35,7 +35,7 @@ nav [aria-pressed=true],.primary{background:var(--navy);color:white}
 #counts strong:first-child{font-size:clamp(14px,4vw,17px)}
 .pill{display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:650;line-height:1.25;border-radius:6px;background:color-mix(in srgb,currentColor 9%,var(--paper));border:1px solid color-mix(in srgb,currentColor 22%,var(--paper));padding:4px 6px;overflow-wrap:anywhere}
 #counts .pill{font-size:13px}
-#metrics{grid-template-columns:repeat(4,minmax(0,1fr));margin:var(--grid-gap) 0 0}
+#metrics{grid-template-columns:repeat(4,auto);margin:var(--grid-gap) 0 0}
 #metrics .pill{padding:5px 2px;font-size:clamp(11px,3vw,13px);gap:3px}
 .tools{margin-top:8px}
 .tools label,.tools button{height:40px;padding:0 10px;color:var(--muted)}
@@ -48,11 +48,11 @@ input{font-size:16px;color:var(--ink)}
 .flight:last-child{border:none}
 .tile{display:grid;place-items:center}
 
-.flight .main,.flight .end{display:grid;gap:var(--inner);justify-items:start;min-width:0;overflow-wrap:anywhere}
+.flight .main,.flight .end{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--inner);justify-items:start;min-width:0;overflow-wrap:anywhere}
 .flight .end{justify-items:end;gap:1px;text-align:right}
 .meta{gap:3px;flex-wrap:wrap;justify-content:flex-start;max-width:100%}
-.meta .pill{white-space:normal;line-height:1.15;padding-inline:4px;gap:3px}
-.meta .pill svg{width:1.1em;height:1.1em}
+.meta .pill{white-space:normal;line-height:1.15;padding-inline:3px;gap:2px}
+.meta .pill svg{width:1.05em;height:1.05em}
 dialog{border:0;border-radius:18px;width:min(94%,395px);padding:0;background:var(--paper);color:var(--ink);max-height:85dvh;box-shadow:0 16px 50px #0003}
 dialog::backdrop{background:#07192599}
 body:has(dialog[open]){overflow:hidden}
@@ -121,7 +121,7 @@ aside a,aside button{color:var(--blue);font-weight:650;min-height:36px;display:f
   #dismiss{grid-column:4;grid-row:1}
 }
 @media(max-width:420px){
-  .bar #install{max-width:29%;padding:4px}
+  .bar #install{max-width:35%;padding:4px;font-size:12px}
   header h1{font-size:16px;gap:4px}
   header .bar{gap:3px}
 }
@@ -168,14 +168,14 @@ html.black{color-scheme:dark;--bg:#000;--navy:#000;--paper:#000;--ink:#f3f7ff;--
 }
 :root[data-density=comfortable]{
   --row:66px;--py:7px;--gap:8px;--inner:3px;--number:17px;--time:15px;
-  --badge:12.5px;--badge-y:3px;--logo:46px;--control:39px;--count:35px;--grid-gap:4px
+  --badge:12px;--badge-y:3px;--logo:46px;--control:39px;--count:35px;--grid-gap:4px
 }
 .flight{grid-template-columns:var(--logo) minmax(0,1fr) fit-content(33%);min-height:var(--row);padding-block:var(--py);gap:var(--gap)}
 .flight b{font-size:var(--number)}
 .flight .end,nav button{font-size:var(--time)}
 
 .flight .pill,#counts .pill,#metrics .pill{font-size:var(--badge);padding-block:var(--badge-y)}
-#metrics .pill{font-size:clamp(10.5px,2.85vw,var(--badge));line-height:1.25}
+#metrics .pill{font-size:clamp(10.5px,2.8vw,min(var(--badge),12px));line-height:1.25}
 #metrics svg{display:none}
 @media(min-width:480px){#metrics svg{display:inline}}
 @media(min-width:600px){:lang(ka) #metrics{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -265,8 +265,10 @@ nav button,.quick button,.hour{min-height:var(--control)}
 #logo .airline-mark{width:90%;height:90%}
 #logo:disabled{cursor:default;opacity:1}
 #logo.zoom .airline-mark{width:100%}
-#details .hero{padding-block:10px}
-#details .route{margin-top:8px}
+#details .brand{background:var(--navy);color:white;padding:8px 12px}
+#details .brand:not(:has(.zoom)){position:sticky;top:0;z-index:2}
+#details .hero{padding-block:0 10px}
+#details .route{margin-top:0}
 #details .brand:has(.zoom) #logo{order:3}
 #details .brand:has(.zoom) div{flex-basis:65%}
 #saved button{flex:1 1 auto;border:1px solid var(--line)}
@@ -279,7 +281,9 @@ nav button,.quick button,.hour{min-height:var(--control)}
 .end strong svg{height:1em;width:1em;color:var(--arr)}
 .end small,.flight .change{font-size:var(--badge);line-height:1.25}
 .flight .change{grid-column:2/-1;line-height:1.35}
-.flight .countdown{font-weight:650}
+.identity{display:flex;align-items:baseline;gap:1px 6px;flex-wrap:wrap;min-width:0;max-width:100%}
+.flight .countdown{font-weight:600;font-size:var(--badge);line-height:1.2;color:var(--muted)}
+.flight .countdown.warn{color:var(--amber)}
 .flight .main b{line-height:1.2;max-width:100%}
 .flight .main b span{display:inline-flex;align-items:center;gap:3px;font-size:.92em;max-width:100%;vertical-align:baseline}
 .flight .main b svg{width:1.08em;height:1.08em}
@@ -294,10 +298,16 @@ nav button,.quick button,.hour{min-height:var(--control)}
 #prefs .settings summary{padding-block:9px}
 #prefs .settings h3{margin-block:7px 2px;font-size:15px}
 .flight:focus-visible,button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
-.bar button:focus-visible,.hero button:focus-visible{outline-color:white}
+.bar button:focus-visible,.hero button:focus-visible,.brand button:focus-visible{outline-color:white}
 .lastReport{display:block;margin-top:6px;color:var(--muted)}
 .flight-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-block:8px}
 .flight-actions:has(#alarm:not([hidden])) #pin{grid-column:1/-1}
+:lang(ka) .flight-actions:has(#alarm:not([hidden])){grid-template-columns:1fr 1.65fr}
+:lang(ka) .flight-actions #alarm{padding-inline:3px}
+@media(max-width:360px){
+  :lang(ka) .flight-actions button{font-size:13px}
+  #details:lang(ka) .line.fact{font-size:13px}
+}
 .permission{display:grid;gap:4px;padding-block:6px;font-size:14px}
 .permission button,#checkApp,#annotateFlight{color:var(--blue);background:var(--bg);padding:4px 8px}
 #appState{display:block;text-align:center;margin-block:6px;color:var(--muted)}
@@ -328,7 +338,7 @@ dialog{overscroll-behavior:contain}
 @media(max-width:430px){
   #shift button{font-size:clamp(12px,3.3vw,var(--time));padding-inline:3px}
   #actions button{padding-inline:1px}
-  .flight .end strong{font-size:min(4.2vw,var(--number))}
+  .flight .end strong{font-size:min(4.2vw,var(--number),16px)}
   .flight .end small{font-size:min(3.45vw,var(--badge))}
   #period{font-size:11px}
 }
