@@ -21,6 +21,8 @@ import java.util.*;
 import java.util.concurrent.*;
 
 public final class MainActivity extends Activity {
+    // Use a solid, theme-independent surface behind transparent airline tails.
+    private static final int TAIL_BG=0xff303b49, TAIL_EDGE=0xff536579, TAIL_ICON=0xffdce7f3;
     private final ExecutorService coordinator=Executors.newSingleThreadExecutor(), network=Executors.newFixedThreadPool(2);
     private final Handler handler=new Handler(Looper.getMainLooper());
     private Updates updates;
@@ -501,11 +503,11 @@ public final class MainActivity extends Activity {
         sheet.logo=flag;
         flag.setScaleType(ImageView.ScaleType.FIT_CENTER);
         flag.setContentDescription(tr("Expand airline logo")+" · "+f.airline);
-        flag.setImageDrawable(icon(f.arrival?"arrive":"depart",0xff365772,24));
+        flag.setImageDrawable(icon(f.arrival?"arrive":"depart",TAIL_ICON,24));
         flag.setOnClickListener(v->{
             ImageView full=new ImageView(this);
             full.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            full.setBackgroundColor(Color.WHITE);pad(full,8);
+            full.setBackgroundColor(TAIL_BG);pad(full,8);
             full.setImageDrawable(flag.getDrawable().getConstantState().newDrawable(getResources()));
             full.setContentDescription(f.airline);
             full.setAdjustViewBounds(true);
@@ -516,7 +518,7 @@ public final class MainActivity extends Activity {
         });
         flag.setEnabled(false);
         logos.bindDetail(flag,f.logo);
-        flag.setBackground(shape(Color.WHITE,0,8));
+        flag.setBackground(shape(TAIL_BG,TAIL_EDGE,8));
         pad(flag,4);
         head.addView(flag,new LinearLayout.LayoutParams(dp(50),dp(50)));
         LinearLayout summary=col();
@@ -868,6 +870,27 @@ public final class MainActivity extends Activity {
             case DIVERTED:return tr("Diverted");
             default:return tr("Remaining");
         }
+    }
+    private TextView changeNotice(String message){
+        int color=dark?0xffffcf71:0xff945000;
+        TextView note=text("",11,color,true);
+        leading(note,"refresh",color,13);
+        note.setCompoundDrawablePadding(dp(3));
+        note.setPadding(0,dp(2),0,0);
+        // Keep the original text for accessibility. Vector arrows do not depend
+        // on the phone's fallback symbol font or its baseline.
+        android.text.SpannableString line=new android.text.SpannableString(message);
+        int side=Math.round(note.getTextSize()*1.15f);
+        for(int i=message.indexOf('→');i!=-1;i=message.indexOf('→',i+1)){
+            Drawable arrow=icon("transition",color,12);
+            arrow.setBounds(0,0,side,side);
+            int align=Build.VERSION.SDK_INT>=29?android.text.style.DynamicDrawableSpan.ALIGN_CENTER
+                :android.text.style.DynamicDrawableSpan.ALIGN_BOTTOM;
+            line.setSpan(new android.text.style.ImageSpan(arrow,align),i,i+1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        note.setText(line);
+        note.setContentDescription(message);
+        return note;
     }
     private void highlight(Snapshot old,Snapshot updated){
         changed.clear();
@@ -1525,8 +1548,8 @@ public final class MainActivity extends Activity {
             // Transparent tails need the same opaque surface in every theme.
             ImageView tail=new ImageView(MainActivity.this);
             tail.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            tail.setBackground(shape(Color.WHITE,0xffd9e1e9,5));
-            tail.setImageDrawable(icon("plane",0xff365772,20));
+            tail.setBackground(shape(TAIL_BG,TAIL_EDGE,5));
+            tail.setImageDrawable(icon("plane",TAIL_ICON,20));
             tail.setContentDescription(tr(f.arrival?"Arrival":"Departure")+" · "+f.airline);
             pad(tail,2);
             int side=dp(sizeFor(32,38,46));
@@ -1552,7 +1575,7 @@ public final class MainActivity extends Activity {
             LinearLayout.LayoutParams chips=new LinearLayout.LayoutParams(-1,-2);
             chips.topMargin=dp(sizeFor(1,2,3));left.addView(badges,chips);
             if(common.contains(f.key))add(left,text("Both duties",11,arrivalColor,true));
-            if(changed.containsKey(f.key))add(left,text("↻ "+changed.get(f.key),11,dark?0xffffcf71:0xff945000,true));
+            if(changed.containsKey(f.key))add(left,changeNotice(changed.get(f.key)));
             weighted(item,left);
 
             // Keep sorting by activity. A recorded completion takes precedence

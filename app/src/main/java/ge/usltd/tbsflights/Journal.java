@@ -22,8 +22,9 @@ final class Journal {
                 {
                     long from=a.optLong(i),to=b.optLong(i);
                     boolean same=i>1&&from!=0&&to!=0&&FlightLogic.midnight(from)==FlightLogic.midnight(to);
-                    parts.add(tr(labels[i])+" "+(same?FlightLogic.fmt(from,"HH:mm"):show(a,i))+" → "+
-                            (same?FlightLogic.fmt(to,"HH:mm"):show(b,i)));
+                    String change=Ui.change(labels[i],same?FlightLogic.fmt(from,"HH:mm"):show(a,i),
+                            same?FlightLogic.fmt(to,"HH:mm"):show(b,i));
+                    if(!change.isEmpty())parts.add(change);
                 }
         return android.text.TextUtils.join(" · ",parts);
     }

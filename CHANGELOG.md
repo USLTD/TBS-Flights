@@ -1,3 +1,8 @@
+## 2.20.1
+
+- Airline tails now sit on dark slate in the list, flight details and enlarged view so white areas stay visible.
+- Yellow change notices use drawn arrows. A first gate assignment reads “Gate assigned · 100B”. A reassignment shows both gates, such as “Gate 102 → 104”.
+
 ## 2.20.0
 
 - Read Arrivals and Departures in full. Each flight shows its origin or destination beside the number.

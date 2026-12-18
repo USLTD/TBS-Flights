@@ -20,6 +20,16 @@ final class Ui {
         if(ka)return code+(arrival?"-დან":"-ში");
         return (arrival?"From ":"To ")+code;
     }
+    private static String changeValue(String value){
+        String v=value==null?"":value.trim();
+        return v.equals("—")||v.equals("–")||v.equals("-")?"":v;
+    }
+    static String change(String field,String before,String after){
+        String a=changeValue(before),b=changeValue(after);
+        if(a.equals(b))return "";
+        if(a.isEmpty())return tr(field.equals("Gate")?"Gate assigned":field)+" · "+b;
+        return tr(field)+" "+a+" → "+(b.isEmpty()?tr("Not listed"):b);
+    }
     static String tr(String s){
         if(!ka)return s;
         switch(s){
@@ -323,6 +333,8 @@ final class Ui {
             case "min": return "წთ";
             case "Tbilisi": return "თბილისი";
             case "Gate": return "გასასვლელი";
+            case "Gate assigned": return "გასასვლელი განისაზღვრა";
+            case "Not listed": return "მითითებული არ არის";
             case "Check-in": return "რეგისტრაცია";
             case "Carousel": return "ბარგის ლენტი";
             case "Options": return "პარამეტრები";

@@ -5,6 +5,18 @@ public final class FlightLogicTest {
     static long t(String s){return FlightLogic.stamp(s);}
     static void window(String now,boolean next,String start,String end){FlightLogic.Window w=FlightLogic.window(t(now),next);eq(w.start,t(start));eq(w.end,t(end));eq(w.contains(w.start),true);eq(w.contains(w.end),false);}
     public static void main(String[] args){
+        eq(Ui.change("Gate","","100B"),"Gate assigned · 100B");
+        eq(Ui.change("Gate","—","202"),"Gate assigned · 202");
+        eq(Ui.change("Gate","102","104"),"Gate 102 → 104");
+        eq(Ui.change("Gate","104",null),"Gate 104 → Not listed");
+        eq(Ui.change("Gate","—"," - "),"");
+        eq(Ui.change("Status","1:14 HRS DELAYED","GO TO GATE"),"Status 1:14 HRS DELAYED → GO TO GATE");
+        eq(Ui.change("Actual","—","18/12 08:00"),"Actual · 18/12 08:00");
+        Ui.ka=true;
+        eq(Ui.change("Gate","","100B"),"გასასვლელი განისაზღვრა · 100B");
+        eq(Ui.change("Gate","102","104"),"გასასვლელი 102 → 104");
+        eq(Ui.change("Gate","104",""),"გასასვლელი 104 → მითითებული არ არის");
+        Ui.ka=false;
         eq(Ui.route(true,"GYD"),"From GYD");eq(Ui.route(false,"TLV"),"To TLV");
         eq(Ui.route(false,""),"Departure");eq(Ui.route(true,null),"Arrival");
         Ui.ka=true;eq(Ui.route(true,"GYD"),"GYD-დან");eq(Ui.route(false,"TLV"),"TLV-ში");

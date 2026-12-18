@@ -226,5 +226,26 @@ for style,name in enumerate(['compact','normal','comfortable']):
         find('Completed')
         find('12:41')
         capture('finished')
+        # The remote tail is optional, including in the offline emulator.
+        logo=find('Expand airline logo · LY Airlines')
+        if logo.get('enabled')=='true':
+            tap('Expand airline logo · LY Airlines')
+            find('Close')
+            capture('tail-zoom')
+            tap('Close')
         tap('Close flight details')
 assert seen[0]>seen[1]>seen[2]>=4,seen
+
+# Exercise the real refresh diff against the preceding cached schedule.
+for stage in (3,4):
+    adb('am','force-stop',package)
+    adb('am','start','-W','-n',package+'/.MainActivity','--ei','sample',stage)
+    if stage==3:
+        wait_for_text('Gate 102 → Not listed')
+    else:
+        wait_for_text('Gate assigned · 100B')
+        wait_for_text('Gate 102 → 104')
+        wait_for_text('Status 1:14 HRS DELAYED → GO TO GATE')
+        assert all('↻' not in n.get('text','') and '— →' not in n.get('text','') for n in screen().iter('node'))
+        capture('yellow-notices')
+        print('PASS gate removal, assignment, reassignment and status notice',flush=True)
