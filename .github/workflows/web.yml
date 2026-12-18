@@ -15,15 +15,18 @@ jobs:
       matrix:
         engine: [chromium, webkit]
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - run: |
+      - name: Install browser and system dependencies
+        run: |
           python3 -m pip install playwright==1.55.0
           python3 -m playwright install --with-deps ${{ matrix.engine }}
-          python3 tests/web.py ${{ matrix.engine }}
+      - name: Check layout, offline restart, updates and alerts
+        timeout-minutes: 5
+        run: python3 -u tests/web.py ${{ matrix.engine }}
       - uses: actions/upload-artifact@v6
         if: always()
         with:
