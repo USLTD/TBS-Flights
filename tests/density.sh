@@ -113,6 +113,15 @@ activity.write_text(text.replace('        black=prefs.getBoolean("black",false);
             DutyData.validate(fixture,json).apply();
             if(fixture.getInt("lead",0)!=137||!DutyData.quiet(fixture,FlightLogic.stamp("17.12.2026 00:01"))
                ||DutyData.quiet(fixture,FlightLogic.stamp("17.12.2026 07:00")))throw new AssertionError("quiet hours");
+            if(!fixture.getBoolean("showChanges",false))throw new AssertionError("default row changes");
+            JSONObject backup=new JSONObject(json);
+            backup.getJSONObject("settings").put("showChanges",false);
+            DutyData.validate(fixture,backup.toString()).apply();
+            if(new JSONObject(DutyData.config(fixture)).getJSONObject("settings").getBoolean("showChanges"))
+                throw new AssertionError("hidden row changes");
+            backup.getJSONObject("settings").remove("showChanges");
+            DutyData.validate(fixture,backup.toString()).apply();
+            if(!fixture.getBoolean("showChanges",false))throw new AssertionError("legacy settings");
             JSONObject bad=new JSONObject(json);bad.getJSONObject("settings").put("lead",0);
             try{DutyData.validate(fixture,bad.toString());throw new AssertionError("invalid settings");}catch(JSONException expected){}
             JSONObject obj=new JSONObject().put("flightLeg","DEPARTURE").put("flightNumber","G9999")

@@ -199,6 +199,7 @@ const words={
   "Invalid code or minutes": "არასწორი კოდი ან დრო",
   "Destination overrides airline, then the default applies.": "პრიორიტეტი აქვს დანიშნულების აეროპორტს, შემდეგ ავიაკომპანიას და ბოლოს ძირითად დროს.",
   "Row details": "რეისის ველები",
+  "Show changes on rows": "ცვლილებების ჩვენება რეისის სტრიქონში",
   "Countdown": "უკუთვლა",
   "Copy number": "ნომრის კოპირება",
   "Share": "გაზიარება",

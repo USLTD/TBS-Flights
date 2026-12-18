@@ -215,6 +215,27 @@ with sync_playwright() as pw:
     assert mobile.locator('.change').all_text_contents()==['Gate 102 → 104','Gate assigned · 100B','Gate 102 → Not listed']
     assert mobile.locator('.change > svg').count()==3 and mobile.locator('.transition svg').count()==2
     capture(mobile,'yellow-notices')
+    def show_changes(enabled):
+        mobile.click('#options')
+        if not mobile.is_visible('#showChanges'):
+            mobile.locator('details:has(#showChanges) summary').click()
+        assert mobile.is_checked('#showChanges')!=enabled
+        mobile.set_checked('#showChanges',enabled)
+        mobile.click('#prefs .primary')
+    show_changes(False)
+    assert mobile.locator('.change').count()==0
+    assert '104' in mobile.locator('.flight .meta').first.inner_text()
+    capture(mobile,'changes-hidden')
+    show_changes(True)
+    assert mobile.locator('.change').count()==3
+    show_changes(False)
+    mobile.reload()
+    mobile.wait_for_selector('.flight')
+    assert not mobile.is_checked('#showChanges')
+    assert mobile.locator('.change').count()==0
+    mobile.click('#inbox')
+    assert 'Gate 102 → 104' in mobile.locator('#extra').inner_text()
+    print('PASS row changes hide, restore, persist and preserve history',flush=True)
     print('PASS dark tail tiles, zoom, gate assignment and vector transitions',flush=True)
     android.close()
     page=context.new_page()
@@ -393,11 +414,21 @@ with sync_playwright() as pw:
             return new Response(JSON.stringify(body));
         }
     }""")
+    page.click('#options')
+    page.locator('details:has(#showChanges) summary').click()
+    page.uncheck('#showChanges')
+    page.click('#prefs .primary')
     page.locator('.flight').first.click()
     assert '102' in page.locator('#details').inner_text()
     page.evaluate("document.querySelector('#sync').click()")
     page.wait_for_function("document.querySelector('#details').textContent.includes('111')")
     page.click('#close')
+    assert page.locator('.change').count()==0
+    assert '111' in page.locator('#alerts').inner_text()
+    page.click('#options')
+    page.check('#showChanges')
+    page.locator('details:has(#showChanges) summary').click()
+    page.click('#prefs .primary')
     page.wait_for_selector('.change')
     assert 'Gate 102 → 111' in page.locator('.change').text_content()
     assert '↻' not in page.locator('.change').text_content()
@@ -466,7 +497,14 @@ with sync_playwright() as pw:
       const p={startMin:590,lastMin:590,lead:137,refreshMin:2,arrival:45,muteFrom:1380,muteTo:420,retention:0,load:80,density:'compact'};
       const r={sector:1,mine:4,away:0,first:'',last:'',anchor:'2026-12-17'};
       const data=config(p,r,{'D:SHJ':100});
-      if(validate(data).settings.lead!==137)return false;
+      if(validate(data).settings.lead!==137||!data.settings.showChanges)return false;
+      data.settings.showChanges=false;
+      if(validate(data).settings.showChanges!==false)return false;
+      delete data.settings.showChanges;
+      if(validate(data).settings.showChanges!==true)return false;
+      data.settings.showChanges='false';
+      try{validate(data);return false}catch{}
+      delete data.settings.showChanges;
       data.settings.lead=0;
       try{validate(data);return false}catch{}
       const t=parse("17.12.2026 00:01");

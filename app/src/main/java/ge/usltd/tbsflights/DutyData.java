@@ -11,9 +11,9 @@ final class DutyData {
     private static final String[] CONFIG={"startMin","lastMin","lead","arrival","refreshMin","muteFrom","muteTo","retention","load"};
     private static final int[] LOW={0,0,15,1,1,0,0,0,1}, HIGH={1439,1439,360,240,60,1439,1439,3650,100};
     private static final int[] DEFAULTS={590,590,120,30,2,0,0,0,80};
-    private static final String[] WEB={"auto","showGate","showCheck","showBags","showEta","black","groups","activitySort","summary"};
-    private static final String[] LOCAL={"auto","gate","counter","bags","eta","black","grouped","activity","summary"};
-    private static final boolean[] FLAGS={true,true,false,false,true,false,false,true,false};
+    private static final String[] WEB={"auto","showGate","showCheck","showBags","showEta","black","groups","activitySort","summary","showChanges"};
+    private static final String[] LOCAL={"auto","gate","counter","bags","eta","black","grouped","activity","summary","showChanges"};
+    private static final boolean[] FLAGS={true,true,false,false,true,false,false,true,false,true};
     private static final List<String> SIZES=Arrays.asList("compact","normal","comfortable");
     private static final Map<String,String> REGIONS=new HashMap<>();
     static {
@@ -67,6 +67,11 @@ final class DutyData {
         SharedPreferences.Editor ed=p.edit().putInt("density",density);
         for(int i=0;i<CONFIG.length;i++)ed.putInt(CONFIG[i],checked(s,CONFIG[i],LOW[i],HIGH[i]));
         for(int i=0;i<WEB.length;i++){
+            // Older v1 backups predate the row change switch.
+            if(WEB[i].equals("showChanges")&&!s.has(WEB[i])){
+                ed.putBoolean(LOCAL[i],FLAGS[i]);
+                continue;
+            }
             if(!(s.get(WEB[i]) instanceof Boolean))throw new JSONException(WEB[i]);
             ed.putBoolean(LOCAL[i],s.getBoolean(WEB[i]));
         }

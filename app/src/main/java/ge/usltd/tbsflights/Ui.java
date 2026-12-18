@@ -251,6 +251,7 @@ final class Ui {
             case "Invalid code or minutes": return "არასწორი კოდი ან დრო";
             case "Destination overrides airline, then the default applies.": return "პრიორიტეტი აქვს დანიშნულების აეროპორტს, შემდეგ ავიაკომპანიას და ბოლოს ძირითად დროს.";
             case "Row details": return "რეისის ველები";
+            case "Show changes on rows": return "ცვლილებების ჩვენება რეისის სტრიქონში";
             case "Countdown": return "უკუთვლა";
             case "Copy number": return "ნომრის კოპირება";
             case "Share": return "გაზიარება";

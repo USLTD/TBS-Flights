@@ -33,7 +33,7 @@ document.addEventListener('error',e=>{
 let writable=true;
 function read(k,fallback){try{return JSON.parse(localStorage.getItem('tbs.v1.'+k))??fallback}catch{return fallback}}
 function save(k,v){try{localStorage.setItem('tbs.v1.'+k,JSON.stringify(v))}catch{writable=false}}
-const prefs={showGate:true,showEta:true,showCheck:false,showBags:false,lead:120,density:"normal",black:false,groups:false,arrival:30,muteFrom:0,muteTo:0,refreshMin:2,retention:0,tone:0,load:80,startMin:590,lastMin:590,shift:0,direction:0,all:false,auto:true,summary:false,air:'',city:'',flight:'',...read('settings',{})};
+const prefs={showGate:true,showEta:true,showChanges:true,showCheck:false,showBags:false,lead:120,density:"normal",black:false,groups:false,arrival:30,muteFrom:0,muteTo:0,refreshMin:2,retention:0,tone:0,load:80,startMin:590,lastMin:590,shift:0,direction:0,all:false,auto:true,summary:false,air:'',city:'',flight:'',...read('settings',{})};
 let snapshots=read('schedules',[]),error='',busy=false,controller,shown=[],requested='',lastTry=0;
 const journal=read('journal',[]),rules=read('leads',{}),alertsFor=read('alerts',{}),saved=read('filters',[]);
 let displayedFlight=null;
@@ -462,7 +462,7 @@ function row(f,i,w,stale){
   const scheduled=primary!==f.t?'<small>'+tr('Sched.')+' '+localTime(f.t,when)+'</small>':'';
   const estimate=!actual&&f.est&&f.est!==primary&&f.est!==f.t?'<small class="estimate">'+tr('Est.')+' '+localTime(f.est,when)+'</small>':'';
   const eta=prefs.showEta&&open(f)&&!f.actual?'<small class="countdown '+(due+60000<=now?'warn':'')+'">'+countdown(due,now)+'</small>':'';
-  const changes=f.delta?.length?changeNotice(f.delta):'';
+  const changes=prefs.showChanges&&f.delta?.length?changeNotice(f.delta):'';
   const meta=(prefs.showCheck&&f.checkin?pill(f.checkin,'counter','',tr('Check-in')+' '+f.checkin):'')+
     (prefs.showBags&&f.carousel?pill(f.carousel,'baggage','',tr('Carousel')+' '+f.carousel):'')+
     (prefs.showGate&&f.gate?pill(f.gate,'gate','',tr('Gate')+' '+f.gate):'');
@@ -751,7 +751,7 @@ $('prefs').onclose=()=>{
   }
 };
 $('options').onclick=()=>{permissionView();$('prefs').showModal();$('prefs').scrollTop=0};
-for(const k of ['auto','summary','air','city','flight','black','showCheck','showGate','showBags','showEta']){
+for(const k of ['auto','summary','air','city','flight','black','showCheck','showGate','showBags','showEta','showChanges']){
   const attr=typeof prefs[k]==='boolean'?'checked':'value';
   $(k)[attr]=prefs[k];$(k).oninput=()=>{prefs[k]=$(k)[attr];change()};
 }

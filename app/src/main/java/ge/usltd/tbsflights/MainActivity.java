@@ -384,6 +384,8 @@ public final class MainActivity extends Activity {
         CheckBox gates=check("Gate",prefs.getBoolean("gate",true)),eta=check("Countdown",prefs.getBoolean("eta",true)),
             counters=check("Check-in",prefs.getBoolean("counter",false)),bags=check("Carousel",prefs.getBoolean("bags",false));
         pair(form,gates,eta);pair(form,counters,bags);
+        CheckBox changes=check("Show changes on rows",prefs.getBoolean("showChanges",true));
+        add(form,changes);
         EditText a=new EditText(this),r=new EditText(this),f=new EditText(this);a.setHint(tr("Airline name or code"));r.setHint(tr("Route or city"));f.setHint(tr("Flight number"));a.setText(airline);r.setText(route);f.setText(flight);
         LinearLayout fields=col();add(fields,a);add(fields,r);add(fields,f);
         boolean filtered=!airline.isEmpty()||!route.isEmpty()||!flight.isEmpty();
@@ -398,15 +400,26 @@ public final class MainActivity extends Activity {
         add(form,toggle);add(form,fields);
         pair(form,command("Refresh and alerts",v->alertsSetup()),command("Settings and data",v->storageSetup()));
         ScrollView scroll=new ScrollView(this);scroll.addView(form);scroll.setScrollbarFadingEnabled(false);
-        surface(new AlertDialog.Builder(this).setTitle(tr("Options")).setIcon(icon("settings",muted,24)).setView(scroll).setPositiveButton(tr("Apply"),(d,w)->{showAll=aAll.isChecked();summary=aSummary.isChecked();auto=aAuto.isChecked();airline=a.getText().toString().trim();route=r.getText().toString().trim();flight=f.getText().toString().trim();saveSettings();
-            startMin=minutes[0];endMin=minutes[1];
-            resetList();lead=slider.getProgress()+15;
+        surface(new AlertDialog.Builder(this).setTitle(tr("Options")).setIcon(icon("settings",muted,24)).setView(scroll).setPositiveButton(tr("Apply"),(d,w)->{
+            String newAirline=a.getText().toString().trim(),newRoute=r.getText().toString().trim(),newFlight=f.getText().toString().trim();
+            // Re-render display changes locally. A fetch would discard the current
+            // change notices and resetting the list would also clear a live search.
+            boolean viewOnly=showAll==aAll.isChecked()&&summary==aSummary.isChecked()&&auto==aAuto.isChecked()
+                &&airline.equals(newAirline)&&route.equals(newRoute)&&flight.equals(newFlight)
+                &&startMin==minutes[0]&&endMin==minutes[1]&&lead==slider.getProgress()+15;
+            showAll=aAll.isChecked();summary=aSummary.isChecked();auto=aAuto.isChecked();
+            airline=newAirline;route=newRoute;flight=newFlight;saveSettings();
+            startMin=minutes[0];endMin=minutes[1];lead=slider.getProgress()+15;
+            if(!viewOnly)resetList();
             int selected=layout.getCheckedRadioButtonId()-1200;
             boolean resize=selected>=0&&selected<=2&&selected!=density;
             if(resize)density=selected;
-            prefs.edit().putBoolean("gate",gates.isChecked()).putBoolean("eta",eta.isChecked()).putBoolean("counter",counters.isChecked()).putBoolean("bags",bags.isChecked()).putInt("lead",lead).putInt("density",density).putBoolean("black",amoled.isChecked()).putInt("startMin",startMin).putInt("lastMin",endMin).putBoolean("ka",language.isChecked()).apply();
+            prefs.edit().putBoolean("showChanges",changes.isChecked())
+                .putBoolean("gate",gates.isChecked()).putBoolean("eta",eta.isChecked()).putBoolean("counter",counters.isChecked()).putBoolean("bags",bags.isChecked()).putInt("lead",lead).putInt("density",density).putBoolean("black",amoled.isChecked()).putInt("startMin",startMin).putInt("lastMin",endMin).putBoolean("ka",language.isChecked()).apply();
             // Recreate fixed summary views as well as the adapter on a density change.
-            if(resize||language.isChecked()!=Ui.ka||amoled.isChecked()!=black)recreate();else refresh();
+            if(resize||language.isChecked()!=Ui.ka||amoled.isChecked()!=black)recreate();
+            else if(viewOnly)render();
+            else refresh();
         }).setNeutralButton(tr("Clear filters"),(d,w)->{resetList();airline=route=flight="";showAll=aAll.isChecked();summary=aSummary.isChecked();auto=aAuto.isChecked();saveSettings();render();}).setNegativeButton(tr("Cancel"),null).show());
     }
     private static String time(Long t){return t==null?"—":FlightLogic.fmt(t,"dd/MM HH:mm");}
@@ -1575,7 +1588,7 @@ public final class MainActivity extends Activity {
             LinearLayout.LayoutParams chips=new LinearLayout.LayoutParams(-1,-2);
             chips.topMargin=dp(sizeFor(1,2,3));left.addView(badges,chips);
             if(common.contains(f.key))add(left,text("Both duties",11,arrivalColor,true));
-            if(changed.containsKey(f.key))add(left,changeNotice(changed.get(f.key)));
+            if(prefs.getBoolean("showChanges",true)&&changed.containsKey(f.key))add(left,changeNotice(changed.get(f.key)));
             weighted(item,left);
 
             // Keep sorting by activity. A recorded completion takes precedence

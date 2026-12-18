@@ -16,11 +16,11 @@ export function quiet(p,now){
 }
 export const limits={startMin:[0,1439],lastMin:[0,1439],lead:[15,360],arrival:[1,240],
   refreshMin:[1,60],muteFrom:[0,1439],muteTo:[0,1439],retention:[0,3650],load:[1,100]};
-const toggles=['auto','showGate','showCheck','showBags','showEta','black','groups','activitySort','summary'];
+const toggles=['auto','showGate','showCheck','showBags','showEta','black','groups','activitySort','summary','showChanges'];
 export function config(p,roster,rules){
   const settings={};
   for(const k of Object.keys(limits))settings[k]=p[k];
-  for(const k of toggles)settings[k]=k==='activitySort'?p[k]!==false:!!p[k];
+  for(const k of toggles)settings[k]=(k==='activitySort'||k==='showChanges')?p[k]!==false:!!p[k];
   settings.density=p.density;
   return {format:'tbs.settings.v1',settings,roster,rules};
 }
@@ -29,7 +29,7 @@ export function validate(obj){
   function check(ok){if(!ok)throw Error('Invalid settings file')}
   check(format==='tbs.settings.v1'&&s&&p&&rules&&typeof rules==='object'&&!Array.isArray(rules));
   for(const [k,[min,max]] of Object.entries(limits))check(Number.isInteger(s[k])&&s[k]>=min&&s[k]<=max);
-  check(['normal','compact','comfortable'].includes(s.density)&&toggles.every(k=>typeof s[k]==='boolean'));
+  check(['normal','compact','comfortable'].includes(s.density)&&toggles.every(k=>typeof s[k]==='boolean'||(k==='showChanges'&&!Object.hasOwn(s,k))));
   for(const k of ['sector','mine','away'])check(Number.isInteger(p[k])&&p[k]>=(k==='away'?0:1)&&p[k]<=4);
   for(const k of ['anchor','first','last'])check(typeof p[k]==='string'&&
     ((k!=='anchor'&&!p.away&&!p[k])||/^20\d\d-\d\d-\d\d$/.test(p[k])&&fromISO(p[k])));

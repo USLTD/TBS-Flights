@@ -1,3 +1,7 @@
+## 2.20.2
+
+- Hide or show yellow change notices under Options → Row details → Show changes on rows. The setting defaults to on and leaves history and pinned-flight alerts unchanged.
+
 ## 2.20.1
 
 - Airline tails now sit on dark slate in the list, flight details and enlarged view so white areas stay visible.

@@ -249,3 +249,30 @@ for stage in (3,4):
         assert all('↻' not in n.get('text','') and '— →' not in n.get('text','') for n in screen().iter('node'))
         capture('yellow-notices')
         print('PASS gate removal, assignment, reassignment and status notice',flush=True)
+
+# Hide and restore this refresh's changes without modifying the flight data.
+option='Show changes on rows'
+tap('Options')
+assert find(option).get('checked')=='true'
+tap(option)
+capture('changes-option')
+tap('Apply')
+find('Gate 104')
+assert not any('→ 104' in n.get('text','') or 'Gate assigned' in n.get('text','') for n in screen().iter('node'))
+capture('changes-hidden')
+tap('Options')
+assert find(option).get('checked')=='false'
+tap(option)
+tap('Apply')
+wait_for_text('Gate 102 → 104')
+wait_for_text('Gate assigned · 100B')
+tap('Options')
+tap(option)
+tap('Apply')
+find('Gate 104')
+adb('am','force-stop',package)
+adb('am','start','-W','-n',package+'/.MainActivity','--ei','sample',4)
+wait_for_text('LY5108')
+tap('Options')
+assert find(option).get('checked')=='false'
+print('PASS row changes hide, restore and persist across restart',flush=True)
