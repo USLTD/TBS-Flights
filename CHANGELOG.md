@@ -1,3 +1,8 @@
+## 2.19.2
+
+- Keep the open flight details in sync when a gate, time or status changes. Keep your place when editing notes.
+- Give Georgian labels more room on small screens. Remove the extra plane next to Pinned.
+
 ## 2.19.1
 
 - Keep Changes, Filters, Report and saved filters visible on narrow screens. Actions wrap to fit text size and language.

@@ -29,7 +29,7 @@ mv original.xml "$manifest"
 python3 - <<'PY'
 from pathlib import Path
 p=Path('app/src/main/java/ge/usltd/tbsflights/TavApi.java')
-s=p.read_text()
+s=p.read_text().replace('final class TavApi {','final class TavApi { static volatile boolean changeGate;')
 a=s.index('        HttpURLConnection conn=')
 b=s.index('    static String unwrap',a)
 p.write_text(s[:a]+'''        JSONArray rows=new JSONArray();
@@ -43,7 +43,7 @@ p.write_text(s[:a]+'''        JSONArray rows=new JSONArray();
                 .put("airlineIata","G9").put("airlineName","Air Arabia")
                 .put("path",new JSONObject().put("destination",new JSONObject().put("destinationIata","SHJ")
                     .put("destinationEn","Sharjah").put("destinationKa","შარჯა")))
-                .put("flightNumber","999").put("seatCount",150).put("aircraftType","A320").put("registration","TEST").put("checkin","30").put("gate","101")
+                .put("flightNumber","999").put("seatCount",150).put("aircraftType","A320").put("registration","TEST").put("checkin","30").put("gate",changeGate?"102":"101")
                 .put("remark",new JSONObject().put("remarkEn","ON TIME")));
         }
         return new JSONObject().put("flights",rows);
@@ -76,7 +76,8 @@ source=source[:begin]+'''
 updates.write_text(source.replace('a=activity;','a=activity;fixture=a.getResources();'))
 # Exercise settings round trips and overnight quiet hours on Android's actual JSON implementation.
 activity=p.with_name('MainActivity.java')
-text=activity.read_text()
+text=activity.read_text().replace('routeSheet.bind(f);',"""routeSheet.bind(f);
+        if(!TavApi.changeGate)handler.postDelayed(()->{TavApi.changeGate=true;refresh();},1500);""")
 activity.write_text(text.replace('        black=prefs.getBoolean("black",false);','''        try{
             SharedPreferences fixture=getSharedPreferences("roundtrip",0);
             fixture.edit().clear().putInt("lead",137).putInt("muteFrom",1380).putInt("muteTo",420).apply();

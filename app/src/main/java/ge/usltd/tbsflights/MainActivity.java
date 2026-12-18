@@ -165,16 +165,16 @@ public final class MainActivity extends Activity {
     private final class CountRow extends LinearLayout{
         final TextView label,counterOpen,boarding,lastCall;final String name;
         CountRow(String name,String glyph,int color,boolean large){super(MainActivity.this);this.name=tr(name);setOrientation(HORIZONTAL);setGravity(Gravity.CENTER_VERTICAL);setPadding(0,dp(sizeFor(1,2,3)),0,dp(sizeFor(1,2,3)));
-            label=text(this.name+" —",large?sizeFor(13,14,16):sizeFor(12,13,15),color,true);if(glyph!=null)leading(label,glyph,color,16);addView(label,new LinearLayout.LayoutParams(0,-2,2.1f));
+            label=text(this.name+" —",large?sizeFor(13,14,16):sizeFor(12,13,15),color,true);if(glyph!=null)leading(label,glyph,color,16);addView(label,new LinearLayout.LayoutParams(0,-2,Ui.ka?1.55f:2.1f));
             counterOpen=badge("—","counter",0xff6f58e7,12);boarding=badge("—","boarding",0xffff0000,12);lastCall=badge("—","last_call",0xffff0000,12);
             if(large){
                 for(String heading:new String[]{"Counter","Boarding","Last call"}){
                     TextView title=text(heading,sizeFor(10,11,12),muted,true);
                     title.setGravity(Gravity.CENTER);
-                    cell(this,title,1);
+                    cell(this,title,Ui.ka&&heading.equals("Last call")?1.2f:1);
                 }
             }else{
-                cell(this,counterOpen,1);cell(this,boarding,1);cell(this,lastCall,1);
+                cell(this,counterOpen,1);cell(this,boarding,1);cell(this,lastCall,Ui.ka?1.2f:1);
             }
             if(!large){
                 bind(counterOpen,FlightLogic.State.COUNTER_OPEN);
@@ -266,10 +266,11 @@ public final class MainActivity extends Activity {
         RadioGroup dirs=segments(new String[]{"Both","ARR","DEP"},new String[]{"plane","arrive","depart"},1010,direction);directions=dirs;dirs.setOnCheckedChangeListener((g,id)->{resetList();direction=id-1010;saveSettings();render();});add(header,dirs);
         LinearLayout actions=row();
         outlook=badge("Outlook","clock",arrivalColor,11);
-        pinned=badge("Pinned","plane",muted,11);
+        pinned=badge("Pinned",null,muted,11);
         groupButton=badge("Group by hour","list",muted,11);
         for(TextView v:new TextView[]{outlook,pinned,groupButton}){
-            v.setMinHeight(dp(sizeFor(33,39,47)));cell(actions,v,v==outlook?1.4f:1);
+            v.setMinHeight(dp(sizeFor(33,39,47)));
+            cell(actions,v,v==outlook?1.4f:Ui.ka&&v==pinned?1.3f:1);
         }
         add(header,actions);
         outlook.setOnClickListener(v->chart());
@@ -444,7 +445,45 @@ public final class MainActivity extends Activity {
         }
         add(body,field);
     }
+    private RouteSheet routeSheet;
     private void details(Flight f){
+        routeSheet=new RouteSheet();
+        routeSheet.bind(f);
+        routeSheet.dialog.show();surface(routeSheet.dialog);
+    }
+    private final class RouteSheet {
+        final ScrollView scroll=new ScrollView(MainActivity.this);
+        final AlertDialog dialog=new AlertDialog.Builder(MainActivity.this).setView(scroll)
+            .setPositiveButton(tr("Close"),null).create();
+        Flight current;
+        ImageView logo;
+        boolean wasStale,wasPast;
+        RouteSheet(){
+            dialog.setOnDismissListener(d->{
+                if(logo!=null)logo.setTag(null);
+                if(routeSheet==this)routeSheet=null;
+            });
+        }
+        void update(long now){
+            if(!dialog.isShowing())return;
+            for(Flight f:snapshot.flights)if(current.key.equals(f.key)){
+                if(current!=f||wasStale!=stale()||wasPast!=(now>=Board.eta(f)+60000L))bind(f);
+                return;
+            }
+        }
+        void bind(Flight f){
+            current=f;
+            wasStale=stale();wasPast=System.currentTimeMillis()>=Board.eta(f)+60000L;
+            if(logo!=null)logo.setTag(null);
+            int position=scroll.getScrollY();
+            View content=routeContent(f,this);
+            scroll.removeAllViews();scroll.addView(content);
+            if(position>0)scroll.post(()->{
+                if(scroll.getChildAt(0)==content)scroll.scrollTo(0,position);
+            });
+        }
+    }
+    private View routeContent(Flight f,RouteSheet sheet){
         FlightLogic.Status s=f.status(System.currentTimeMillis());
         LinearLayout panel=col();
         panel.setBackgroundColor(bg);
@@ -453,6 +492,7 @@ public final class MainActivity extends Activity {
         pad(header,16);
         LinearLayout head=row();
         ImageView flag=new ImageView(this);
+        sheet.logo=flag;
         flag.setScaleType(ImageView.ScaleType.FIT_CENTER);
         flag.setContentDescription(tr("Expand airline logo")+" · "+f.airline);
         flag.setImageDrawable(icon(f.arrival?"arrive":"depart",f.arrival?arrivalColor:departureColor,24));
@@ -592,13 +632,9 @@ public final class MainActivity extends Activity {
         pair(body,pin,command("History",v->history(f.key)));add(body,alarm);add(body,permission);
         add(body,annotateButton);
         add(panel,body);
-        ScrollView scroll=new ScrollView(this);
-        scroll.addView(panel);
-        AlertDialog dialog=new AlertDialog.Builder(this).setView(scroll).setPositiveButton(tr("Close"),null).show();
-        surface(dialog);
-        annotateButton.setOnClickListener(v->annotate(f,dialog));
-        close.setOnClickListener(v->dialog.dismiss());
-        dialog.setOnDismissListener(ignored->flag.setTag(null));
+        annotateButton.setOnClickListener(v->annotate(f,sheet));
+        close.setOnClickListener(v->sheet.dialog.dismiss());
+        return panel;
     }
     private final Set<Button> permissionButtons=Collections.newSetFromMap(new WeakHashMap<Button,Boolean>());
     private static final String POST_NOTIFICATIONS="android.permission.POST_NOTIFICATIONS";
@@ -746,6 +782,7 @@ public final class MainActivity extends Activity {
         clearBadge.setVisibility(label.isEmpty()?View.GONE:View.VISIBLE);clearBadge.setText(label);
         workload.clear();common.clear();secondOnly.clear();
         pinned.setText((onlyPins?"★ ":"☆ ")+tr("Pinned"));
+        pinned.setSelected(onlyPins);
         groupButton.setText((grouped?"✓ ":"")+tr("By hour"));
         groupButton.setContentDescription(tr("Group by hour"));
         groupButton.setSelected(grouped);
@@ -805,6 +842,7 @@ public final class MainActivity extends Activity {
             int part=Boolean.compare(secondOnly.contains(a.key),secondOnly.contains(b.key));
             return part!=0?part:Long.compare(order(a),order(b));
         });displayed=visible;adapter.update(visible);
+        if(routeSheet!=null)routeSheet.update(now);
     }
     private void resetList(){
         preset=null;query="";slotStart=0;badgeFilter="";onlyPins=false;folded.clear();
@@ -962,7 +1000,7 @@ public final class MainActivity extends Activity {
     private int number(EditText e){
         try{return Integer.parseInt(e.getText().toString());}catch(Exception ignored){return -1;}
     }
-    private void annotate(Flight f,AlertDialog parent){
+    private void annotate(Flight f,RouteSheet sheet){
         LinearLayout box=col();JSONObject current=DutyData.note(prefs,f);
         add(box,text("Flight notes",14,fg,true));
         EditText note=field(box,"Flight notes",current.optString("note"),false);
@@ -986,7 +1024,7 @@ public final class MainActivity extends Activity {
                 SharedPreferences.Editor ed=prefs.edit();
                 if(n<=0&&obj.getString("note").isEmpty()&&obj.getString("type").isEmpty()&&obj.getString("reg").isEmpty())ed.remove("note."+f.key);
                 else ed.putString("note."+f.key,obj.toString());
-                ed.apply();d.dismiss();parent.dismiss();details(f);
+                ed.apply();d.dismiss();sheet.bind(sheet.current);
             }catch(JSONException ex){message("Error");}
         }));
     }
