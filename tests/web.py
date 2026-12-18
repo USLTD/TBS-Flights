@@ -389,6 +389,18 @@ with sync_playwright() as pw:
     page.click('#calendar')
     capture(page,'calendar')
     assert '20/12 10:00' in page.locator('#mine').inner_text()
+    assert page.locator('.calendar-value b').inner_text()=='16/12/2026'
+    page.fill('#chosen','2026-12-31')
+    assert page.locator('.calendar-value b').inner_text()=='31/12/2026'
+    assert '31/12 10:00' in page.locator('#preview').inner_text()
+    page.click('#config')
+    assert page.locator('#anchor').input_value()=='2026-12-17'
+    assert page.locator('.calendar-value b').first.inner_text()=='17/12/2026'
+    page.select_option('#away','1')
+    page.fill('#first','2027-06-01')
+    page.fill('#last','2027-06-30')
+    capture(page,'rotation')
+    assert page.locator('.calendar-value b').all_text_contents()==['17/12/2026','01/06/2027','30/06/2027']
     page.click('#extra .bar button')
     assert page.evaluate("""async()=>{
       const {period,sectorAt,dutyDate,parse,included,nextDuty,DAY}=await import('./data.js');
@@ -453,6 +465,8 @@ with sync_playwright() as pw:
     assert '111' not in page.locator('.flight .end').first.inner_text()
     page.click('#options')
     capture(page,'options')
+    assert page.locator('#startMin').input_value()=='09:50'
+    page.fill('#startMin','9:50')
     assert page.locator('#startMin').input_value()=='09:50'
     page.fill('#startMin','2460')
     assert not page.locator('#startMin').evaluate('el=>el.checkValidity()')

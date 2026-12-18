@@ -221,7 +221,15 @@ nav button,.quick button,.hour{min-height:var(--control)}
 .boundary{background:var(--navy);color:white;font-weight:700;padding:8px;font-size:13px}
 #extra .settings{display:grid;gap:7px;grid-template-columns:minmax(0,1fr)}
 .settings summary{cursor:pointer;font-weight:650;padding:10px 0;color:var(--blue)}
-.settings input[type=date]{max-width:60%;font:inherit;padding:5px 0;color:inherit;background:var(--bg);border:0}
+.settings .calendar-value{position:relative;display:block;flex:none;padding:0 8px;min-height:40px;border-radius:6px;background:var(--bg);font-variant-numeric:tabular-nums}
+.calendar-value>span{display:flex;align-items:center;justify-content:center;min-height:40px;gap:6px}
+.calendar-value svg{color:var(--blue)}
+#extra .calendar-value input{position:absolute;inset:0;width:100%;height:100%;max-width:none;padding:0 4px;opacity:0;cursor:pointer}
+.calendar-value input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}
+.calendar-value:focus-within{outline:2px solid var(--blue)}
+/* Keyboard users can see and edit the native date segments directly. */
+#extra .calendar-value input:focus-visible{opacity:1;background:var(--bg);font:inherit}
+.calendar-value input:focus-visible::-webkit-calendar-picker-indicator{position:static;width:1em;height:1em}
 #invalid{color:var(--red)}
 #roster{font-weight:600;background:var(--bg);color:var(--blue)}
 #paper{display:none}

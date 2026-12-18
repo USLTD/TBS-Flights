@@ -63,13 +63,28 @@ function navigate(date){
   calendarDate=date;shared=false;bar=null;folded.clear();
   handover=false;scrollTo(0,0);refresh();
 }
+// Keep the platform date picker and ISO value. The board displays day first
+// even when the device locale would render a US month-first input.
+function dateField(id,label,value){
+  return '<label>'+tr(label)+'<span class="calendar-value"><span aria-hidden="true">'+icon('calendar')+'<b></b></span>'+
+    '<input type="date" id="'+id+'" min="2000-01-01" max="2099-12-31" required value="'+esc(value)+'"></span></label>';
+}
+function bindDate(id){
+  const field=$(id);
+  const update=()=>field.previousElementSibling.querySelector('b').textContent=
+    field.value?field.value.split('-').reverse().join('/'):'—';
+  field.addEventListener('input',update);
+  field.addEventListener('change',update);
+  update();
+}
 function calendar(){
   const today=dutyDate(Date.now()),mine=nextDuty(today,rota);
   panel(tr('Duty calendar'),'<p>'+tr('On duty changes at 10:00. Incoming is the sector taking over at the next 10:00.')+'</p>'+
     '<b>'+dutyLabel(windowNow().d)+'</b><p>'+tr('Last opening (inclusive)')+' · '+stamp(windowNow().lastOpening-60000)+'</p>'+
     button('prev','Previous duty')+'<button id="mine">'+tr('My next duty')+' · '+dutyLabel(mine)+'</button>'+
-    '<label>'+tr('Duty start date')+'<input id="chosen" type="date" required min="2000-01-01" max="2099-12-31" value="'+iso(windowNow().d)+'"></label>'+
+    dateField('chosen','Duty start date',iso(windowNow().d))+
     '<b id="preview"></b>'+button('go','Show date')+button('config','Sector rotation'));
+  bindDate('chosen');
   $('prev').onclick=()=>{extra.close();navigate(windowNow().d-DAY)};
   $('mine').onclick=()=>{extra.close();navigate(mine)};
   $('chosen').oninput=()=>{$('preview').textContent=$('chosen').validity.valid?dutyLabel(fromISO($('chosen').value)):''};
@@ -80,11 +95,12 @@ function calendar(){
 function editRota(){
   const select=(id,name,start=1)=>'<label>'+tr(name)+'<select id="'+id+'">'+[0,1,2,3,4].slice(start).map(i=>
     '<option value="'+i+'" '+(rota[id]===i?'selected':'')+'>'+(i?tr('Sector')+' '+i:tr('None'))+'</option>').join('')+'</select></label>';
-  const day=(id,name)=>'<label>'+tr(name)+'<input type="date" id="'+id+'" min="2000-01-01" max="2099-12-31" required value="'+esc(rota[id])+'"></label>';
+  const day=(id,name)=>dateField(id,name,rota[id]);
   panel(tr('Sector rotation'),select('mine','My sector')+day('anchor','Known duty date')+select('sector','Sector starting that day')+
     '<h3>'+tr('Temporary reassignment')+'</h3>'+select('away','Sector away',0)+
     '<div id="temporary">'+day('first','First day away')+day('last','Last day away')+'<p>'+tr('The sector returns to rotation after the last day.')+'</p></div>'+
     '<p id="invalid" role="alert"></p>'+button('apply','Save'));
+  for(const id of ['anchor','first','last'])bindDate(id);
   $('away').onchange=()=>$('temporary').hidden=!+$('away').value;
   $('away').onchange();
   $('apply').onclick=()=>{
@@ -393,11 +409,12 @@ function forecast(rows,all,w){
   bars=slots(rows,w,Date.now());
   const {openings,peak,start,end}=outlook(rows,w,Date.now());
   const lines=[tr('Last opening (inclusive)')+' · '+stamp(w.lastOpening-60000),tr('Counter openings within'),openings.map((v,i)=>(i+1)*30+' '+tr('min')+' · '+v).join('    '),'',
-    tr('Peak overlap')+' · '+peak+' '+tr('flights'),peak?stamp(start)+' → '+stamp(end):'—',
+    tr('Peak overlap')+' · '+peak+' '+tr('flights'),peak?stamp(start)+' → '+localTime(end,start):'—',
     tr('Arrival window')+' · '+prefs.arrival+' '+tr('min'),tr('Check-in before departure (min)')+' · '+prefs.lead,'',tr('Published schedule')];
   for(const arr of [true,false]){
     const list=all.filter(f=>f.arr===arr);
-    lines.push(tr(arr?'ARR':'DEP')+' · '+(list.length?stamp(list[0].t)+' → '+stamp(list[list.length-1].t):'—'));
+    const first=list[0]?.t,last=list.at(-1)?.t;
+    lines.push(tr(arr?'ARR':'DEP')+' · '+(!first?'—':stamp(first)+(first===last?'':' → '+localTime(last,first))));
   }
   plan=lines.join(String.fromCharCode(10));
   $('outlook').innerHTML='<span>'+tr('Outlook')+'</span><span>'+openings.join(' / ')+'</span>';
@@ -571,7 +588,7 @@ function details(f){
     (f.actual&&f.est&&f.est!==f.actual?fact(tr('Estimated'),stamp(f.est)):'')+fact(tr('Gate'),f.gate)+fact(tr('Check-in counter'),f.checkin)+fact(tr('Carousel'),f.carousel)+'</div>';
   const active=windowNow();
   const duties=(active.two?[active.one,active.two]:[active]).filter(win=>included(f,win)).map(win=>dutyLabel(win.d));
-  d.querySelector('.settings').insertAdjacentHTML('beforeend',fact(tr('Included in'),duties.join(' / ')));
+  d.querySelector('.settings').insertAdjacentHTML('beforeend',fact(tr('Included in'),duties.join('\n')));
   const state=category[f.state]||'Remaining';
   const count=(['counter','boarding','call'].includes(f.state)?tr('Separate')+' · ':'')+tr(state);
   d.querySelector('.settings').insertAdjacentHTML('beforeend',fact(tr('Counted as'),count)+
@@ -680,8 +697,10 @@ for(const k of ['startMin','lastMin','muteFrom','muteTo']){
   input.value=new Date(prefs[k]*60000).toISOString().slice(11,16);
   input.oninput=()=>{
     input.setCustomValidity('');
+    if(/^\d:/.test(input.value))input.value='0'+input.value;
     const digits=input.value.replace(/[^0-9]/g,'').slice(0,4);
-    input.value=digits.length>2?digits.slice(0,2)+':'+digits.slice(2):digits;
+    const formatted=digits.length>2?digits.slice(0,2)+':'+digits.slice(2):digits;
+    if(input.value!==formatted)input.value=formatted;
   };
   input.onchange=()=>{
     if(!input.validity.valid){
