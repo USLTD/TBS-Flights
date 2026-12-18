@@ -13,10 +13,7 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.util.TypedValue;
-import android.text.SpannableStringBuilder;
-import android.text.Spanned;
 import android.text.TextUtils;
-import android.text.style.ForegroundColorSpan;
 import android.view.*;
 import android.widget.*;
 import org.json.*;
@@ -39,7 +36,7 @@ public final class MainActivity extends Activity {
     private boolean next,showAll,summary,auto=true,active,busy,dark;
     private int direction=0; private volatile int generation=0; private String airline="",route="",flight="";
     private int bg,fg,muted,accent,headerBg,dividerColor,arrivalColor,departureColor;
-    private TextView window,sync,listTitle; private CountRow stats,arrStats,depStats; private TextView[] totals; private ImageButton refresh,filter; private ProgressBar progress;private ListView list;private FlightAdapter adapter;private Snapshot snapshot; private String error="";
+    private TextView window,sync,listTitle,firstDay; private CountRow stats,arrStats,depStats; private TextView[] totals; private ImageButton refresh,filter; private ProgressBar progress;private ListView list;private FlightAdapter adapter;private Snapshot snapshot; private String error="";
     private boolean offline,observingNetwork;
     private long lastTry;
     private String requested="";
@@ -145,27 +142,31 @@ public final class MainActivity extends Activity {
     private GradientDrawable shape(int fill,int stroke,int radius){GradientDrawable d=new GradientDrawable();d.setColor(fill);d.setCornerRadius(dp(radius));if(stroke!=0)d.setStroke(dp(1),stroke);return d;}
     private void styleBadge(TextView t,String glyph,int color){
         t.setTextColor(readable(color));t.setBackground(shape(mix(headerBg,color,dark?0.16f:0.10f),mix(headerBg,color,0.38f),4));
-        int h=dp(sizeFor(4,5,7)),v=dp(sizeFor(1,3,5));
-        t.setPadding(h,v,h,v);t.setMinHeight(dp(sizeFor(17,22,27)));t.setGravity(Gravity.CENTER);
+        int h=dp(sizeFor(4,5,6)),v=dp(sizeFor(1,2,3));
+        t.setPadding(h,v,h,v);t.setMinHeight(dp(sizeFor(17,20,24)));t.setGravity(Gravity.CENTER);
         t.setCompoundDrawablesRelative(glyph==null?null:icon(glyph,readable(color),sizeFor(11,13,15)),null,null,null);t.setCompoundDrawablePadding(dp(3));
     }
-    private TextView badge(String value,String glyph,int color,int size){TextView t=text(value,Math.max(10,size+sizeFor(-1,0,2)),color,true);styleBadge(t,glyph,color);return t;}
+    private TextView badge(String value,String glyph,int color,int size){TextView t=text(value,Math.max(10,size+sizeFor(-1,0,1)),color,true);styleBadge(t,glyph,color);return t;}
     private void cell(LinearLayout parent,View view,float weight){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,weight);if(parent.getChildCount()>0)lp.leftMargin=dp(3);parent.addView(view,lp);}
     private RadioGroup segments(String[] labels,String[] icons,int base,int selected){
-        RadioGroup g=new RadioGroup(this);g.setOrientation(RadioGroup.HORIZONTAL);g.setPadding(0,dp(3),0,dp(3));
+        RadioGroup g=new RadioGroup(this);g.setOrientation(RadioGroup.HORIZONTAL);g.setPadding(0,dp(2),0,dp(2));
+        Configuration cfg=getResources().getConfiguration();
+        boolean directions=base==1010||base==1400;
+        boolean narrow=cfg.screenWidthDp/cfg.fontScale<(Ui.ka?405:355);
         for(int i=0;i<labels.length;i++){
-            RadioButton b=new RadioButton(this);b.setId(base+i);b.setText(tr(labels[i]));b.setTextSize(base==1200?12:sizeFor(11,12,14));b.setTypeface(null,Typeface.BOLD);b.setIncludeFontPadding(false);b.setGravity(Gravity.CENTER);b.setButtonDrawable((Drawable)null);b.setMinHeight(0);b.setMinimumHeight(0);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(5),dp(5),dp(5),dp(5));b.setMinHeight(dp(base==1200?40:sizeFor(32,38,46)));b.setSingleLine(false);b.setEllipsize(null);
+            RadioButton b=new RadioButton(this);b.setId(base+i);b.setText(tr(labels[i]));b.setTextSize(base==1200?12:sizeFor(11,12,14));b.setTypeface(null,Typeface.BOLD);b.setIncludeFontPadding(false);b.setGravity(Gravity.CENTER);b.setButtonDrawable((Drawable)null);b.setMinHeight(0);b.setMinimumHeight(0);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(3),dp(3),dp(3),dp(3));b.setMinHeight(dp(base==1200?36:sizeFor(30,34,39)));b.setSingleLine(false);b.setEllipsize(null);
             StateListDrawable states=new StateListDrawable();states.addState(new int[]{android.R.attr.state_checked},shape(black?0xff20384d:accent,0,5));states.addState(new int[]{},shape(bg,dividerColor,5));
             b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x337f9fbd),states,shape(Color.WHITE,0,5)));
             ColorStateList colors=new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{Color.WHITE,fg});b.setTextColor(colors);
-            if(icons!=null&&icons[i]!=null){Drawable d=icon(icons[i],fg,15);d.setTintList(colors);b.setCompoundDrawablesRelative(d,null,null,null);b.setCompoundDrawablePadding(dp(3));}
-            RadioGroup.LayoutParams lp=new RadioGroup.LayoutParams(0,-2,1);if(i>0)lp.leftMargin=dp(4);g.addView(b,lp);
+            if(icons!=null&&icons[i]!=null&&!narrow){Drawable d=icon(icons[i],fg,15);d.setTintList(colors);b.setCompoundDrawablesRelative(d,null,null,null);b.setCompoundDrawablePadding(dp(3));}
+            RadioGroup.LayoutParams lp=new RadioGroup.LayoutParams(0,-1,directions?new float[]{.75f,1f,1.25f}[i]:1f);if(i>0)lp.leftMargin=dp(4);g.addView(b,lp);
         }g.check(base+selected);return g;
     }
     private final class CountRow extends LinearLayout{
         final TextView label,counterOpen,boarding,lastCall;final String name;
-        CountRow(String name,String glyph,int color,boolean large){super(MainActivity.this);this.name=tr(name);setOrientation(HORIZONTAL);setGravity(Gravity.CENTER_VERTICAL);setPadding(0,dp(sizeFor(1,2,3)),0,dp(sizeFor(1,2,3)));
-            label=text(this.name+" —",large?sizeFor(13,14,16):sizeFor(12,13,15),color,true);if(glyph!=null)leading(label,glyph,color,16);addView(label,new LinearLayout.LayoutParams(0,-2,Ui.ka?1.55f:2.1f));
+        CountRow(String name,String glyph,int color,boolean large){super(MainActivity.this);this.name=tr(name);setOrientation(HORIZONTAL);setGravity(Gravity.CENTER_VERTICAL);setPadding(0,dp(1),0,dp(1));
+            label=text(this.name+" —",large?sizeFor(13,14,16):sizeFor(12,13,15),color,true);if(glyph!=null&&getResources().getConfiguration().screenWidthDp>=345)leading(label,glyph,color,14);
+            addView(label,new LinearLayout.LayoutParams(0,-2,Ui.ka?1.95f:2.14f));
             counterOpen=badge("—","counter",0xff6f58e7,12);boarding=badge("—","boarding",0xffff0000,12);lastCall=badge("—","last_call",0xffff0000,12);
             if(large){
                 for(String heading:new String[]{"Counter","Boarding","Last call"}){
@@ -184,9 +185,9 @@ public final class MainActivity extends Activity {
             show(null);
         }
         private void bind(TextView v,FlightLogic.State state){
-            v.setMinHeight(dp(sizeFor(30,34,40)));
+            v.setMinHeight(dp(sizeFor(28,31,36)));
             v.setOnClickListener(view->{
-                if(direction!=0&&!name.equals(tr(direction==1?"ARR":"DEP")))directions.check(1010);
+                if(direction!=0&&!name.equals(tr(direction==1?"Arrivals":"Departures")))directions.check(1010);
                 String value=name+" · "+category(state);
                 badgeFilter=badgeFilter.equals(value)?"":value;
                 slotStart=0;preset=null;onlyPins=false;
@@ -205,18 +206,18 @@ public final class MainActivity extends Activity {
         if("Delayed".equals(s.phase))return "clock";
         if(s.remark.trim().isEmpty())return s.overdue?"warning":"clock";switch(s.remark.trim().toUpperCase(Locale.ROOT)){case "ON TIME":case "DELAYED":return "clock";case "COUNTER OPEN":return "counter";case "GO TO GATE":return "go_gate";default:return "info";}
     }
-    private CheckBox check(String s,boolean checked){CheckBox c=new CheckBox(this);c.setText(tr(s));c.setTextColor(fg);c.setChecked(checked);return c;}
+    private CheckBox check(String s,boolean checked){CheckBox c=new CheckBox(this);c.setTextSize(14);c.setMinHeight(dp(35));c.setText(tr(s));c.setTextColor(fg);c.setChecked(checked);return c;}
     private void buildUi(){
         LinearLayout root=col();root.setBackgroundColor(bg);
-        LinearLayout top=row();top.setPadding(dp(12),0,dp(2),0);top.setBackgroundColor(accent);top.setMinimumHeight(dp(48));
+        LinearLayout top=row();top.setPadding(dp(12),0,dp(2),0);top.setBackgroundColor(accent);top.setMinimumHeight(dp(44));
         TextView title=text("TBS Flights",18,Color.WHITE,true);leading(title,"plane",Color.WHITE,23);weighted(top,title);
         ImageButton update=action("update","App updates");
-        top.addView(update,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        top.addView(update,new LinearLayout.LayoutParams(dp(46),dp(44)));
         updates=new Updates(this,update);
-        refresh=action("refresh","Refresh flights");top.addView(refresh,new LinearLayout.LayoutParams(dp(48),dp(48)));refresh.setOnClickListener(v->refresh());
-        filter=action("settings",tr("Options"));top.addView(filter,new LinearLayout.LayoutParams(dp(48),dp(48)));filter.setOnClickListener(v->filters());add(root,top);
+        refresh=action("refresh","Refresh flights");top.addView(refresh,new LinearLayout.LayoutParams(dp(46),dp(44)));refresh.setOnClickListener(v->refresh());
+        filter=action("settings",tr("Options"));top.addView(filter,new LinearLayout.LayoutParams(dp(46),dp(44)));filter.setOnClickListener(v->filters());add(root,top);
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setIndeterminate(true);root.addView(progress,new LinearLayout.LayoutParams(-1,dp(2)));progress.setVisibility(View.INVISIBLE);
-        LinearLayout header=col();header.setBackgroundColor(headerBg);header.setPadding(dp(8),dp(2),dp(8),dp(3));
+        LinearLayout header=col();header.setBackgroundColor(headerBg);header.setPadding(dp(7),0,dp(7),0);
         periods=segments(new String[]{"On duty","Incoming"},null,1001,next?1:0);
         for(int i=0;i<2;i++){
             final boolean upcoming=i==1;
@@ -226,14 +227,14 @@ public final class MainActivity extends Activity {
             });
         }
         add(header,periods);
-        LinearLayout dates=row();window=text("",12,muted,true);leading(window,"calendar",muted,13);weighted(dates,window);window.setOnClickListener(v->calendar());window.setMinHeight(dp(32));window.setGravity(Gravity.CENTER_VERTICAL);sync=badge("—","refresh",muted,10);dates.addView(sync);sync.setMaxWidth(dp(116));sync.setMinHeight(dp(30));sync.setOnClickListener(v->syncInfo());add(header,dates);
-        stats=new CountRow("Remaining",null,fg,true);arrStats=new CountRow("ARR","arrive",arrivalColor,false);depStats=new CountRow("DEP","depart",departureColor,false);add(header,stats);add(header,arrStats);add(header,depStats);
+        LinearLayout dates=row();window=text("",12,muted,true);leading(window,"calendar",muted,13);weighted(dates,window);window.setOnClickListener(v->calendar());window.setMinHeight(dp(28));window.setGravity(Gravity.CENTER_VERTICAL);sync=badge("—","refresh",muted,10);dates.addView(sync);sync.setMaxWidth(dp(116));sync.setMinHeight(dp(26));sync.setOnClickListener(v->syncInfo());add(header,dates);
+        stats=new CountRow("Remaining",null,fg,true);arrStats=new CountRow("Arrivals","arrive",arrivalColor,false);depStats=new CountRow("Departures","depart",departureColor,false);add(header,stats);add(header,arrStats);add(header,depStats);
         Configuration cfg=getResources().getConfiguration();
         float readableWidth=cfg.screenWidthDp/cfg.fontScale;
-        boolean splitMetrics=readableWidth<(Ui.ka?560:315);
-        boolean withIcons=splitMetrics||readableWidth>=sizeFor(348,390,458);
+        boolean splitMetrics=readableWidth<(Ui.ka?560:310);
+        boolean withIcons=splitMetrics||readableWidth>=sizeFor(447,480,510);
         LinearLayout metrics=col();
-        metrics.setPadding(0,dp(3),0,dp(2));
+        metrics.setPadding(0,dp(2),0,dp(1));
         totals=new TextView[4];
         String[] symbols={"list","check","cancel","divert"};
         int[] colors={muted,departureColor,0xffd84a4a,0xffb07830};
@@ -245,8 +246,9 @@ public final class MainActivity extends Activity {
                 add(metrics,line);
             }
             TextView metric=badge("—",withIcons?symbols[i]:null,colors[i],11);
+            metric.setPadding(dp(2),dp(2),dp(2),dp(2));
             totals[i]=metric;
-            cell(line,metric,1);
+            cell(line,metric,splitMetrics?1:new float[]{1,1.15f,1.03f,.96f}[i]);
             metric.getLayoutParams().height=ViewGroup.LayoutParams.MATCH_PARENT;
         }
         metrics.setOnClickListener(v->surface(new AlertDialog.Builder(this).setTitle(tr("Count details"))
@@ -262,26 +264,31 @@ public final class MainActivity extends Activity {
         jump=text("Jump to now",12,arrivalColor,true);pad(jump,8);jump.setOnClickListener(v->jumpNow());
         miniBar.addView(jump);add(root,miniBar);
         if(smallScreen){LinearLayout wrapper=col();add(wrapper,header);header=wrapper;}else header=col();
-        header.setPadding(dp(8),0,dp(8),dp(4));
-        RadioGroup dirs=segments(new String[]{"Both","ARR","DEP"},new String[]{"plane","arrive","depart"},1010,direction);directions=dirs;dirs.setOnCheckedChangeListener((g,id)->{resetList();direction=id-1010;saveSettings();render();});add(header,dirs);
+        header.setPadding(dp(7),0,dp(7),0);
+        RadioGroup dirs=segments(new String[]{"Both","Arrivals","Departures"},new String[]{"plane","arrive","depart"},1010,direction);directions=dirs;dirs.setOnCheckedChangeListener((g,id)->{resetList();direction=id-1010;saveSettings();render();});add(header,dirs);
         LinearLayout actions=row();
         outlook=badge("Outlook","clock",arrivalColor,11);
         pinned=badge("Pinned",null,muted,11);
         groupButton=badge("Group by hour","list",muted,11);
         for(TextView v:new TextView[]{outlook,pinned,groupButton}){
-            v.setMinHeight(dp(sizeFor(33,39,47)));
+            v.setMinHeight(dp(sizeFor(30,34,39)));
             cell(actions,v,v==outlook?1.4f:Ui.ka&&v==pinned?1.3f:1);
         }
         add(header,actions);
         outlook.setOnClickListener(v->chart());
         pinned.setOnClickListener(v->{slotStart=0;preset=null;onlyPins=!onlyPins;badgeFilter="";folded.clear();render();});
-        strip=new ToolStrip();add(header,strip);toolbar();
+        strip=new Flow();add(header,strip);toolbar();
         groupButton.setOnClickListener(v->{grouped=!grouped;folded.clear();prefs.edit().putBoolean("grouped",grouped).apply();render();});
         clearBadge=badge("","close",arrivalColor,12);
         clearBadge.setMinHeight(dp(35));
         clearBadge.setOnClickListener(v->{resetList();render();});
         add(header,clearBadge);
-        listTitle=text("",11,muted,true);leading(listTitle,"list",muted,13);listTitle.setPadding(0,dp(1),0,dp(2));add(header,listTitle);
+        LinearLayout listInfo=row();listInfo.setPadding(0,dp(3),0,dp(4));
+        firstDay=text("",sizeFor(11,12,13),arrivalColor,true);
+        firstDay.setMaxWidth(dp(Math.round(cfg.screenWidthDp*.47f)));
+        listInfo.addView(firstDay);
+        listTitle=text("",11,muted,true);weighted(listInfo,listTitle);
+        add(header,listInfo);
         list=new BoardList();list.setCacheColorHint(Color.TRANSPARENT);list.setDivider(new android.graphics.drawable.ColorDrawable(dividerColor));list.setDividerHeight(dp(1));list.addHeaderView(header,null,false);adapter=new FlightAdapter();list.setAdapter(adapter);root.addView(list,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
         list.setOnScrollListener(new AbsListView.OnScrollListener(){
             public void onScrollStateChanged(AbsListView l,int state){}
@@ -304,7 +311,6 @@ public final class MainActivity extends Activity {
                 render();
             }});
     }
-    private static void colored(SpannableStringBuilder s,String value,int color){int start=s.length();s.append(value);s.setSpan(new ForegroundColorSpan(color),start,s.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);}
     private void saveSettings(){prefs.edit().putLong("incomingDate",incomingDate).putBoolean("next",next).putInt("direction",direction).putBoolean("all",showAll).putBoolean("summary",summary).putBoolean("auto",auto).putString("airline",airline).putString("route",route).putString("flight",flight).apply();}
     private Button clockPicker(String caption,int[] minutes,int index){
         Button b=command(caption,null);
@@ -340,7 +346,7 @@ public final class MainActivity extends Activity {
         return dialog;
     }
     private void filters(){
-        LinearLayout form=col();pad(form,12);CheckBox aAll=check("Include finished, cancelled, diverted and gate closed",showAll),aSummary=check(tr("Summary only"),summary),aAuto=check("Auto refresh",auto);add(form,aAll);pair(form,aSummary,aAuto);
+        LinearLayout form=col();form.setPadding(dp(12),dp(3),dp(12),dp(4));CheckBox aAll=check("Show all flights",showAll),aSummary=check(tr("Summary only"),summary),aAuto=check("Auto refresh",auto);add(form,aAll);pair(form,aSummary,aAuto);
         CheckBox amoled=check("AMOLED black",black);
         CheckBox language=check("ქართული",Ui.ka);
         pair(form,amoled,language);
@@ -349,15 +355,14 @@ public final class MainActivity extends Activity {
         add(form,layout);
 
         int[] minutes={startMin,endMin};
-        add(form,text("Tbilisi time",13,muted,true));
         add(form,command("Sector rotation",v->rotation()));
         LinearLayout timing=col();
-        add(timing,text("ARR uses scheduled time from 10:00 to the next 10:00. DEP includes ongoing check-in and openings through the selected minute tomorrow.",13,muted,false));
+        add(timing,text("Arrivals use the 10:00 to 10:00 duty. Departures include check-in already in progress and openings through the selected minute tomorrow.",13,muted,false));
         pair(timing,clockPicker("Active from",minutes,0),clockPicker("Last opening (inclusive)",minutes,1));
         timing.setVisibility(View.GONE);
-        add(form,command("▸ "+tr("Check-in times"),v->{
+        add(form,command("▸ "+tr("Check-in times · Tbilisi"),v->{
             boolean show=timing.getVisibility()!=View.VISIBLE;timing.setVisibility(show?View.VISIBLE:View.GONE);
-            ((Button)v).setText((show?"▾ ":"▸ ")+tr("Check-in times"));
+            ((Button)v).setText((show?"▾ ":"▸ ")+tr("Check-in times · Tbilisi"));
         }));
         add(form,timing);
         TextView leadLabel=text("",13,muted,true);
@@ -429,14 +434,14 @@ public final class MainActivity extends Activity {
     }
     private void detailField(LinearLayout body,String label,String value,String glyph){
         if(value.trim().isEmpty())return;
-        TextView key=text(label,14,muted,false);
+        TextView key=text(label,13,muted,false);
         leading(key,glyph,muted,17);
-        TextView data=text(value,15,fg,true);
+        TextView data=text(value,14,fg,true);
         Configuration cfg=getResources().getConfiguration();
         boolean stack=label.equals("Flight notes")||cfg.screenWidthDp/cfg.fontScale<345&&
             (value.length()>12||tr(label).length()>14);
         LinearLayout field=stack?col():row();
-        field.setPadding(0,dp(5),0,dp(5));
+        field.setPadding(0,dp(3),0,dp(3));
         if(stack){
             add(field,key);data.setPadding(dp(22),dp(3),0,0);add(field,data);
         }else{
@@ -453,8 +458,8 @@ public final class MainActivity extends Activity {
     }
     private final class RouteSheet {
         final ScrollView scroll=new ScrollView(MainActivity.this);
-        final AlertDialog dialog=new AlertDialog.Builder(MainActivity.this).setView(scroll)
-            .setPositiveButton(tr("Close"),null).create();
+        final LinearLayout container=col();
+        final AlertDialog dialog=new AlertDialog.Builder(MainActivity.this).setView(container).create();
         Flight current;
         ImageView logo;
         boolean wasStale,wasPast;
@@ -478,6 +483,7 @@ public final class MainActivity extends Activity {
             int position=scroll.getScrollY();
             View content=routeContent(f,this);
             scroll.removeAllViews();scroll.addView(content);
+            if(scroll.getParent()==null)container.addView(scroll,new LinearLayout.LayoutParams(-1,-2));
             if(position>0)scroll.post(()->{
                 if(scroll.getChildAt(0)==content)scroll.scrollTo(0,position);
             });
@@ -489,16 +495,17 @@ public final class MainActivity extends Activity {
         panel.setBackgroundColor(bg);
         LinearLayout header=col();
         header.setBackgroundColor(accent);
-        pad(header,16);
+        header.setPadding(dp(12),0,dp(12),dp(8));
         LinearLayout head=row();
         ImageView flag=new ImageView(this);
         sheet.logo=flag;
         flag.setScaleType(ImageView.ScaleType.FIT_CENTER);
         flag.setContentDescription(tr("Expand airline logo")+" · "+f.airline);
-        flag.setImageDrawable(icon(f.arrival?"arrive":"depart",f.arrival?arrivalColor:departureColor,24));
+        flag.setImageDrawable(icon(f.arrival?"arrive":"depart",0xff365772,24));
         flag.setOnClickListener(v->{
             ImageView full=new ImageView(this);
             full.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            full.setBackgroundColor(Color.WHITE);pad(full,8);
             full.setImageDrawable(flag.getDrawable().getConstantState().newDrawable(getResources()));
             full.setContentDescription(f.airline);
             full.setAdjustViewBounds(true);
@@ -511,20 +518,22 @@ public final class MainActivity extends Activity {
         logos.bindDetail(flag,f.logo);
         flag.setBackground(shape(Color.WHITE,0,8));
         pad(flag,4);
-        head.addView(flag,new LinearLayout.LayoutParams(dp(64),dp(64)));
+        head.addView(flag,new LinearLayout.LayoutParams(dp(50),dp(50)));
         LinearLayout summary=col();
-        summary.setPadding(dp(12),0,0,0);
+        summary.setPadding(dp(9),0,0,0);
         add(summary,text(f.number,21,Color.WHITE,true));
         if(!f.airline.isEmpty())add(summary,text(f.airline,13,0xffcce2f1,false));
         weighted(head,summary);
         ImageButton close=action("close","Close flight details");
         head.addView(close,new LinearLayout.LayoutParams(dp(44),dp(44)));
-        add(header,head);
-
+        // Keep the only close button visible while the facts scroll.
+        head.setBackgroundColor(accent);head.setPadding(dp(12),dp(10),dp(8),0);
+        if(sheet.container.getChildCount()>0)sheet.container.removeViewAt(0);
+        sheet.container.addView(head,0,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout route=row();
         route.setGravity(Gravity.TOP);
         route.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        route.setPadding(0,dp(14),0,0);
+        route.setPadding(0,dp(6),0,0);
         weighted(route,airport(f.arrival?f.route:"TBS",f.arrival?f.city:"Tbilisi",false));
         LinearLayout path=row();
         for(int i=0;i<2;i++){
@@ -544,7 +553,7 @@ public final class MainActivity extends Activity {
         add(panel,header);
 
         LinearLayout body=col();
-        body.setPadding(dp(16),dp(14),dp(16),dp(8));
+        body.setPadding(dp(12),dp(6),dp(12),dp(10));
         boolean narrow=getResources().getConfiguration().screenWidthDp<350||
             getResources().getConfiguration().fontScale>1.2f;
         LinearLayout info=narrow?col():row();
@@ -561,9 +570,9 @@ public final class MainActivity extends Activity {
         if(snapshot!=null)add(body,text(tr("Last sync")+" · "+time(snapshot.fetched)+" · "+tr("Tbilisi time"),12,muted,false));
         LinearLayout times=row();
         times.setGravity(Gravity.TOP);
-        times.setPadding(0,dp(9),0,dp(9));
+        times.setPadding(0,dp(6),0,dp(6));
         weighted(times,detailTime("Scheduled",f.scheduled,f.scheduled));
-        if(f.estimated!=null||f.actual!=null){
+        if(f.actual!=null||f.estimated!=null&&f.estimated!=f.scheduled){
             View divider=new View(this);
             divider.setBackgroundColor(dividerColor);
             times.addView(divider,new LinearLayout.LayoutParams(dp(1),dp(46)));
@@ -576,10 +585,10 @@ public final class MainActivity extends Activity {
         View line=new View(this);
         line.setBackgroundColor(dividerColor);
         body.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
-        if(f.actual!=null&&f.estimated!=null&&!f.estimated.equals(f.actual))
+        if(f.actual!=null&&f.estimated!=null&&f.estimated!=f.scheduled&&!f.estimated.equals(f.actual))
             detailField(body,"Estimated",time(f.estimated),"clock");
         LinearLayout bottom=row();
-        bottom.setPadding(0,dp(8),0,0);
+        bottom.setPadding(0,dp(5),0,0);
         if(!f.gate.isEmpty()){
             TextView gate=text(tr("Gate")+" "+f.gate,19,fg,true);
             leading(gate,"gate",departureColor,22);
@@ -789,9 +798,9 @@ public final class MainActivity extends Activity {
         outlook.setEnabled(snapshot!=null);
         outlook.setText(tr("Outlook"));
         FlightLogic.Outlook plan=new FlightLogic.Outlook(prefs.getInt("arrival",30));
-        ArrayList<Flight> visible=new ArrayList<>();if(snapshot==null||!snapshot.key.equals(w.key())){stats.show(null);arrStats.show(null);depStats.show(null);String[] labels={"Counted","done","cancelled","diverted"};for(int i=0;i<totals.length;i++)totals[i].setText("— "+tr(labels[i]));
+        ArrayList<Flight> visible=new ArrayList<>();if(snapshot==null||!snapshot.key.equals(w.key())){stats.show(null);arrStats.show(null);depStats.show(null);String[] labels={"counted","completed","cancelled","diverted"};for(int i=0;i<totals.length;i++)totals[i].setText("— "+tr(labels[i]));
             int c=busy?arrivalColor:0xffd84a4a;
-            styleBadge(sync,busy?"refresh":"warning",c);sync.setMinHeight(dp(30));
+            styleBadge(sync,busy?"refresh":"warning",c);sync.setMinHeight(dp(26));
             sync.setText(offline?tr("Offline"):busy?tr("Syncing"):error.isEmpty()?tr("No data"):tr("Retry"));
             sync.setContentDescription(sync.getText());
             listTitle.setText(tr(offline?"No schedule saved for this duty":busy?"Flights":"Refresh failed"));mini.setText(tr("Flights"));displayed=visible;adapter.update(visible);return;}
@@ -813,12 +822,12 @@ public final class MainActivity extends Activity {
             if(f.actual==null)plan.add(byLead.get(offset),now,f.arrival,f.scheduled,f.estimated,s.state,"Proceed to gate".equals(s.phase));
             if(slotStart!=0){if(Board.overlap(prefs,f,slotStart,slotEnd,now))visible.add(f);continue;}
             if(!badgeFilter.isEmpty()){
-                if(badgeFilter.equals(tr(f.arrival?"ARR":"DEP")+" · "+category(s.state)))visible.add(f);
+                if(badgeFilter.equals(tr(f.arrival?"Arrivals":"Departures")+" · "+category(s.state)))visible.add(f);
             }else if(onlyPins?pins.contains(f.key):(!summary||preset!=null||!query.isEmpty())&&(showAll||s.state.isOpen()))visible.add(f);
         }
         if(published==0){
             stats.show(null);arrStats.show(null);depStats.show(null);
-            String[] empty={"Counted","done","cancelled","diverted"};
+            String[] empty={"counted","completed","cancelled","diverted"};
             for(int i=0;i<totals.length;i++)totals[i].setText("— "+tr(empty[i]));
             outlook.setEnabled(false);mini.setText(tr("No flights published"));
             listTitle.setText(tr("No published flights for this duty"));
@@ -828,15 +837,16 @@ public final class MainActivity extends Activity {
         }
         showForecast(plan);
         stats.show(counts);arrStats.show(arr);depStats.show(dep);
-        int[] values={counts.total(),counts.completed,counts.cancelled,counts.diverted};String[] labels={"Counted","done","cancelled","diverted"};for(int i=0;i<totals.length;i++)totals[i].setText(values[i]+" "+tr(labels[i]));
+        int[] values={counts.total(),counts.completed,counts.cancelled,counts.diverted};String[] labels={"counted","completed","cancelled","diverted"};for(int i=0;i<totals.length;i++)totals[i].setText(values[i]+" "+tr(labels[i]));
         boolean old=stale();
         styleBadge(sync,busy?"refresh":old?"warning":"check",busy?arrivalColor:old?0xffd18a25:departureColor);
-        sync.setMinHeight(dp(30));
+        sync.setMinHeight(dp(26));
         sync.setText(offline?tr("Offline")+" "+reportTime():busy?tr("Syncing"):(old?tr("Saved")+" ":"")+reportTime());
         sync.setContentDescription(sync.getText()+" · "+tr("Last sync")+" "+time(snapshot.fetched));
         boolean narrowed=hasFilter||!label.isEmpty()||onlyPins||shared||direction!=0;
         String matches=tr("Matches")+" "+visible.size();
-        mini.setText(tr("Remaining")+" "+counts.remaining+" · "+tr("ARR")+" "+arr.remaining+" · "+tr("DEP")+" "+dep.remaining+" ▾");
+        mini.setText(tr("Arrivals")+" "+arr.remaining+" · "+tr("Departures")+" "+dep.remaining+" ▾");
+        mini.setContentDescription(tr("Remaining")+" "+counts.remaining+" · "+mini.getText()+" · "+tr("Show counts"));
         listTitle.setText(!error.isEmpty()&&!offline?tr("Refresh failed")+" · "+matches:narrowed&&visible.isEmpty()?tr("No matching flights"):narrowed?matches:summary?tr("Summary only"):(showAll?tr("All flights"):tr("Active flights"))+" · "+visible.size());
         Collections.sort(visible,(a,b)->{
             int part=Boolean.compare(secondOnly.contains(a.key),secondOnly.contains(b.key));
@@ -853,9 +863,9 @@ public final class MainActivity extends Activity {
             case BOARDING:return tr("Separate")+" · "+tr("Boarding");
             case LAST_CALL:return tr("Separate")+" · "+tr("Last call");
             case GATE_CLOSED:return tr("Excluded");
-            case COMPLETED:return tr("done");
-            case CANCELLED:return tr("cancel");
-            case DIVERTED:return tr("divert");
+            case COMPLETED:return tr("Completed");
+            case CANCELLED:return tr("Cancelled");
+            case DIVERTED:return tr("Diverted");
             default:return tr("Remaining");
         }
     }
@@ -890,7 +900,7 @@ public final class MainActivity extends Activity {
                 if(first==null)first=f.scheduled;
                 last=f.scheduled;
             }
-            b.append("\n").append(tr(arr?"ARR":"DEP")).append(" · ").append(time(first)).append(" → ").append(time(last));
+            b.append("\n").append(tr(arr?"Arrivals":"Departures")).append(" · ").append(time(first)).append(" → ").append(time(last));
         }
         forecast=b.toString();
     }
@@ -901,7 +911,7 @@ public final class MainActivity extends Activity {
     private JSONArray preset;
     private String query="";
     private TextView mini,jump,inbox,sort,combined,sharedOnly;
-    private ToolStrip strip;
+    private Flow strip;
     private LinearLayout summaryPanel,miniBar;
     private RadioGroup periods;
     private ArrayList<Flight> workload=new ArrayList<>(),displayed=new ArrayList<>();
@@ -985,8 +995,19 @@ public final class MainActivity extends Activity {
     private String clock(long t){return FlightLogic.fmt(t,"HH:mm");}
     private Button command(String name,View.OnClickListener action){
         Button b=new Button(this);b.setText(tr(name));b.setAllCaps(false);b.setSingleLine(false);b.setEllipsize(null);b.setMinWidth(0);b.setOnClickListener(action);
-        if(black){b.setTextColor(fg);b.setBackgroundTintList(ColorStateList.valueOf(0xff172632));}
+        styleCommand(b);
         return b;
+    }
+    void styleCommand(Button b){
+        b.setAllCaps(false);b.setSingleLine(false);b.setEllipsize(null);
+        b.setMinHeight(dp(39));b.setMinimumHeight(dp(39));b.setMinWidth(0);b.setMinimumWidth(0);
+        b.setTextColor(fg);b.setTextSize(13);b.setStateListAnimator(null);
+        int fill=black?0xff142331:headerBg;
+        b.setBackgroundTintList(null);
+        b.setBackground(new android.graphics.drawable.InsetDrawable(
+            new RippleDrawable(ColorStateList.valueOf(0x337f9fbd),shape(fill,dividerColor,6),null),
+            0,dp(2),0,dp(2)));
+        b.setPadding(dp(6),dp(5),dp(6),dp(5));
     }
     private AlertDialog dialog(String name,LinearLayout box){
         ScrollView sc=new ScrollView(this);pad(box,12);sc.addView(box);
@@ -1210,7 +1231,7 @@ public final class MainActivity extends Activity {
             JSONArray e=events.optJSONArray(i);
             if(!all&&e.optBoolean(5)||key!=null&&!key.equals(e.optString(0)))continue;
             found++;
-            TextView title=text(e.optString(1)+" · "+tr(e.optString(0).startsWith("ARR|")?"ARR":"DEP")+" · "+time(e.optLong(2)),14,arrivalColor,true);pad(title,5);add(box,title);
+            TextView title=text(e.optString(1)+" · "+tr(e.optString(0).startsWith("ARR|")?"Arrival":"Departure")+" · "+time(e.optLong(2)),14,arrivalColor,true);pad(title,5);add(box,title);
             add(box,text(Journal.diff(e.optJSONArray(3),e.optJSONArray(4),15),14,fg,false));
             if(!e.optBoolean(5))add(box,command("Mark read",v->{
                 Journal.read(this,key,index);d.dismiss();render();history(key,all);
@@ -1275,7 +1296,7 @@ public final class MainActivity extends Activity {
             }));
         }
         EditText name=field(box,"Name","",false),q=field(box,"Find flights",query,false);
-        RadioGroup dir=segments(new String[]{"Both","ARR","DEP"},null,1400,direction);add(box,dir);
+        RadioGroup dir=segments(new String[]{"Both","Arrivals","Departures"},null,1400,direction);add(box,dir);
         CheckBox late=check("Delayed only",false);add(box,late);
         add(box,text("Due within (min)",13,fg,true));EditText due=field(box,"min","0",true);
         add(box,command("Find flights",v->{
@@ -1295,8 +1316,10 @@ public final class MainActivity extends Activity {
     }
     // Fit whole actions to the measured text. Saved filters, Georgian and large
     // fonts can add lines without hiding actions behind a horizontal gesture.
-    private final class ToolStrip extends ViewGroup {
-        ToolStrip(){super(MainActivity.this);}
+    private final class Flow extends ViewGroup {
+        final int gap;
+        Flow(){this(0);}
+        Flow(int gap){super(MainActivity.this);this.gap=dp(gap);}
         private final ArrayList<android.graphics.Rect> cells=new ArrayList<>();
         @Override protected void onMeasure(int widthSpec,int heightSpec){
             int width=MeasureSpec.getSize(widthSpec),count=getChildCount();
@@ -1309,8 +1332,9 @@ public final class MainActivity extends Activity {
                     if(child.getVisibility()!=GONE){
                         child.measure(MeasureSpec.makeMeasureSpec(width,MeasureSpec.AT_MOST),
                                       MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED));
-                        if(visible>0&&used+child.getMeasuredWidth()>width)break;
-                        used+=child.getMeasuredWidth();visible++;
+                        int wanted=child.getMeasuredWidth()+(visible>0?gap:0);
+                        if(visible>0&&used+wanted>width)break;
+                        used+=wanted;visible++;
                         height=Math.max(height,child.getMeasuredHeight());
                     }
                     end++;
@@ -1319,13 +1343,14 @@ public final class MainActivity extends Activity {
                 for(int i=start;i<end;i++){
                     View child=getChildAt(i);
                     if(child.getVisibility()==GONE)continue;
-                    int extra=space/visible--,w=child.getMeasuredWidth()+extra;
+                    int extra=gap==0?space/visible:0,w=child.getMeasuredWidth()+extra;
+                    visible--;
                     space-=extra;
                     child.measure(MeasureSpec.makeMeasureSpec(w,MeasureSpec.EXACTLY),
                                   MeasureSpec.makeMeasureSpec(height,MeasureSpec.EXACTLY));
-                    cells.get(i).set(x,y,x+w,y+height);x+=w;
+                    cells.get(i).set(x,y,x+w,y+height);x+=w+gap;
                 }
-                start=end;y+=height;
+                start=end;y+=height+(end<count?gap:0);
             }
             setMeasuredDimension(width,resolveSize(y,heightSpec));
         }
@@ -1340,8 +1365,8 @@ public final class MainActivity extends Activity {
     }
     private TextView tool(String label,View.OnClickListener action){
         TextView b=text(label,12,arrivalColor,true);
-        b.setGravity(Gravity.CENTER);b.setMinHeight(dp(sizeFor(34,38,44)));b.setMinWidth(dp(48));
-        b.setPadding(dp(6),dp(4),dp(6),dp(4));
+        b.setGravity(Gravity.CENTER);b.setMinHeight(dp(sizeFor(30,34,39)));b.setMinWidth(dp(48));
+        b.setPadding(dp(5),dp(3),dp(5),dp(3));
         b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x337f9fbd),null,shape(Color.WHITE,0,5)));
         b.setOnClickListener(action);strip.addView(b);return b;
     }
@@ -1430,6 +1455,9 @@ public final class MainActivity extends Activity {
             touchedKey=null;rows.clear();sizes.clear();String last="";
             long now=System.currentTimeMillis();
             long startDate=range(now).date;boolean split=false;
+            boolean dated=!handover&&!flights.isEmpty();
+            firstDay.setVisibility(dated?View.VISIBLE:View.GONE);
+            listTitle.setGravity(dated?Gravity.END:Gravity.START);
             if(handover)rows.add(marker(startDate));
             for(Flight f:flights){
                 if(handover&&!split&&secondOnly.contains(f.key)){
@@ -1437,8 +1465,12 @@ public final class MainActivity extends Activity {
                 }
                 String day=FlightLogic.fmt(order(f),"dd/MM");
                 if(!last.equals(day)){
-                    String title=FlightLogic.midnight(order(f))==FlightLogic.midnight(now)?tr("Today"):FlightLogic.midnight(order(f))==FlightLogic.midnight(now+86400000L)?tr("Tomorrow"):"";
-                    rows.add("#"+(title.isEmpty()?"":title+"  ")+day);last=day;
+                    long offset=FlightLogic.midnight(order(f))-FlightLogic.midnight(now);
+                    String title=offset==0?tr("Today"):offset==FlightLogic.DAY?tr("Tomorrow"):offset==-FlightLogic.DAY?tr("Yesterday"):"";
+                    String caption=(title.isEmpty()?"":title+" · ")+day;
+                    if(dated&&last.isEmpty())firstDay.setText(caption);
+                    else rows.add("#"+caption);
+                    last=day;
                 }
                 if(grouped){
                     String key=(split?"1":"0")+FlightLogic.fmt(order(f),"dd/MM HH:00");
@@ -1460,11 +1492,14 @@ public final class MainActivity extends Activity {
         public long getItemId(int i){return i;}
         public int getViewTypeCount(){return 2;}
         public int getItemViewType(int i){return rows.get(i) instanceof String?1:0;}
-        private void detailChip(LinearLayout parent,String label,String value,String glyph){
-            TextView t=badge(value,glyph,muted,10);
+        private void detailChip(Flow parent,String label,String value,String glyph){
+            if(value.trim().isEmpty())return;
+            TextView t=badge(value,glyph,muted,11);
             t.setContentDescription(tr(label)+" "+value);
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);
-            lp.topMargin=dp(sizeFor(1,2,4));parent.addView(t,lp);
+            parent.addView(t);
+        }
+        private String rowClock(long value,long group){
+            return FlightLogic.midnight(value)==FlightLogic.midnight(group)?clock(value):time(value);
         }
         public View getView(int i,View recycled,android.view.ViewGroup parent){
             if(getItem(i) instanceof String){
@@ -1473,51 +1508,89 @@ public final class MainActivity extends Activity {
                     TextView marker=text(key.substring(2),12,Color.WHITE,true);marker.setBackgroundColor(0xff183c5b);pad(marker,7);return marker;
                 }
                 TextView title=text(key.startsWith("#")?key.substring(1):(folded.contains(key)?"▸ ":"▾ ")+key.substring(7)+" · "+sizes.get(key),sizeFor(12,13,15),arrivalColor,true);
-                title.setBackgroundColor(headerBg);pad(title,sizeFor(6,9,13));return title;
+                title.setBackgroundColor(headerBg);title.setPadding(dp(7),dp(sizeFor(4,6,8)),dp(7),dp(sizeFor(4,6,8)));return title;
             }
-            int gap=sizeFor(2,6,11);
-            LinearLayout item=recycled instanceof LinearLayout?(LinearLayout)recycled:row();item.removeAllViews();item.setPadding(dp(8),dp(gap),dp(8),dp(gap));item.setMinimumHeight(dp(sizeFor(48,66,86)));item.setBackgroundColor(i%2==0?bg:mix(bg,headerBg,0.43f));
-            Flight f=(Flight)getItem(i);item.setTag(f.key);FlightLogic.Status s=f.status(System.currentTimeMillis());int dirColor=f.arrival?arrivalColor:departureColor;
-            LinearLayout directionBox=col();directionBox.setGravity(Gravity.CENTER);directionBox.setBackground(shape(mix(bg,dirColor,0.10f),0,5));pad(directionBox,sizeFor(2,3,4));ImageView directionIcon=new ImageView(MainActivity.this);directionIcon.setImageDrawable(icon("plane",dirColor,sizeFor(16,20,25)));directionIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            logos.bind(directionIcon,f.logo);
-            directionBox.addView(directionIcon,new LinearLayout.LayoutParams(dp(sizeFor(22,26,32)),dp(sizeFor(17,23,29))));TextView directionText=text(f.arrival?"ARR":"DEP",sizeFor(9,10,11),dirColor,true);directionText.setGravity(Gravity.CENTER);
-            directionText.setCompoundDrawablesRelative(icon(f.arrival?"arrive":"depart",dirColor,12),null,null,null);
-            directionText.setCompoundDrawablePadding(dp(2));
-            directionBox.addView(directionText,new LinearLayout.LayoutParams(-2,-2));directionBox.setContentDescription((f.arrival?tr("Arrival")+" ":tr("Departure")+" ")+f.airline);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(dp(sizeFor(40,47,54)),-2);bp.rightMargin=dp(sizeFor(4,7,9));item.addView(directionBox,bp);
-            LinearLayout left=col();TextView primary=text("",sizeFor(13,15,18),fg,true);SpannableStringBuilder line=new SpannableStringBuilder((pins.contains(f.key)?"★ ":"")+f.number+"  ");colored(line,f.route,dirColor);primary.setText(line);add(left,primary);
-            TextView remark=statusBadge(f,s,11);remark.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-2,-2);rp.topMargin=dp(sizeFor(1,3,5));left.addView(remark,rp);
+            int gap=sizeFor(2,4,7);
+            LinearLayout item=recycled instanceof LinearLayout?(LinearLayout)recycled:row();
+            item.removeAllViews();
+            item.setPadding(dp(7),dp(gap),dp(7),dp(gap));
+            item.setMinimumHeight(dp(sizeFor(42,52,66)));
+            item.setBackgroundColor(i%2==0?bg:mix(bg,headerBg,0.43f));
+            Flight f=(Flight)getItem(i);
+            item.setTag(f.key);
+            long now=System.currentTimeMillis(),groupTime=order(f),due=Board.eta(f);
+            FlightLogic.Status s=f.status(now);
+            int color=f.arrival?arrivalColor:departureColor;
+
+            // Transparent tails need the same opaque surface in every theme.
+            ImageView tail=new ImageView(MainActivity.this);
+            tail.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            tail.setBackground(shape(Color.WHITE,0xffd9e1e9,5));
+            tail.setImageDrawable(icon("plane",0xff365772,20));
+            tail.setContentDescription(tr(f.arrival?"Arrival":"Departure")+" · "+f.airline);
+            pad(tail,2);
+            int side=dp(sizeFor(32,38,46));
+            LinearLayout.LayoutParams logoParams=new LinearLayout.LayoutParams(side,side);
+            logoParams.rightMargin=dp(sizeFor(6,7,9));item.addView(tail,logoParams);
+            logos.bind(tail,f.logo);
+
+            LinearLayout left=col();
+            LinearLayout name=row();
+            TextView number=text((pins.contains(f.key)?"★ ":"")+f.number,sizeFor(14,15,17),fg,true);
+            number.setMaxWidth(dp(Math.round(getResources().getConfiguration().screenWidthDp*.32f)));
+            name.addView(number);
+            TextView endpoint=text(Ui.route(f.arrival,f.route),sizeFor(12,13,15),color,true);
+            leading(endpoint,f.arrival?"arrive":"depart",color,sizeFor(13,14,16));
+            endpoint.setPadding(dp(6),0,0,0);endpoint.setCompoundDrawablePadding(dp(3));
+            weighted(name,endpoint);add(left,name);
+
+            Flow badges=new Flow(3);
+            badges.addView(statusBadge(f,s,11));
+            if(prefs.getBoolean("counter",false))detailChip(badges,"Check-in",f.checkin,"counter");
+            if(prefs.getBoolean("gate",true))detailChip(badges,"Gate",f.gate,"gate");
+            if(prefs.getBoolean("bags",false))detailChip(badges,"Carousel",f.carousel,"baggage");
+            LinearLayout.LayoutParams chips=new LinearLayout.LayoutParams(-1,-2);
+            chips.topMargin=dp(sizeFor(1,2,3));left.addView(badges,chips);
             if(common.contains(f.key))add(left,text("Both duties",11,arrivalColor,true));
             if(changed.containsKey(f.key))add(left,text("↻ "+changed.get(f.key),11,dark?0xffffcf71:0xff945000,true));
             weighted(item,left);
-            boolean stack=(f.estimated!=null&&FlightLogic.midnight(order(f))!=FlightLogic.midnight(f.estimated))||getResources().getConfiguration().screenWidthDp/getResources().getConfiguration().fontScale<sizeFor(320,365,410);
-            LinearLayout right=col();right.setGravity(Gravity.END);right.setPadding(dp(5),0,0,0);
-            long when=order(f);
-            boolean opening=prefs.getBoolean("activity",true)&&!f.arrival;
-            TextView primaryTime=text(clock(when),sizeFor(12,14,16),fg,true);
+
+            // Keep sorting by activity. A recorded completion takes precedence
+            // over an old estimate or check-in opening in the clock column.
+            boolean completed=s.state==FlightLogic.State.COMPLETED;
+            boolean actual=completed&&f.actual!=null;
+            boolean opening=!completed&&prefs.getBoolean("activity",true)&&!f.arrival;
+            long when=actual?f.actual:completed?f.scheduled:groupTime;
+            String label=actual?"Actual":opening?"Opening":when==f.scheduled?"Scheduled":"Estimated";
+            String stamp=rowClock(when,groupTime);
+            LinearLayout right=col();right.setGravity(Gravity.END);right.setPadding(dp(4),0,0,0);
+            int max=dp(Math.round(getResources().getConfiguration().screenWidthDp*.34f));
+            TextView primaryTime=text((actual?tr("Actual")+" ":label.equals("Estimated")?tr("Est.")+" ":"")+stamp,
+                sizeFor(13,14,16),fg,true);
             if(opening)leading(primaryTime,"counter",arrivalColor,12);
-            else if(when!=f.scheduled)primaryTime.setText(tr("Est.")+" "+clock(when));
-            primaryTime.setContentDescription(tr(opening?"Opening":when==f.scheduled?"Scheduled":"Estimated")+" "+clock(when));
-            right.addView(primaryTime,new LinearLayout.LayoutParams(-2,-2));
+            primaryTime.setGravity(Gravity.END);primaryTime.setMaxWidth(max);
+            primaryTime.setContentDescription(tr(label)+" "+stamp);
+            right.addView(primaryTime);
             if(when!=f.scheduled){
-                boolean sameDay=FlightLogic.fmt(when,"dd/MM").equals(FlightLogic.fmt(f.scheduled,"dd/MM"));
-                String value=sameDay?clock(f.scheduled):time(f.scheduled);
-                TextView planned=text(value,sizeFor(11,12,14),dirColor,true);
-                leading(planned,f.arrival?"arrive":"depart",dirColor,12);
-                planned.setGravity(Gravity.END);
+                String value=rowClock(f.scheduled,groupTime);
+                TextView planned=text(value,sizeFor(11,12,13),color,true);
+                leading(planned,f.arrival?"arrive":"depart",color,12);
+                planned.setGravity(Gravity.END);planned.setMaxWidth(max);
                 planned.setContentDescription(tr("Scheduled")+" "+value);
-                right.addView(planned,new LinearLayout.LayoutParams(-2,-2));
+                right.addView(planned);
             }
-            if(prefs.getBoolean("counter",false)&&!f.checkin.isEmpty())detailChip(left,"Check-in",f.checkin,"counter");
-            if(prefs.getBoolean("bags",false)&&!f.carousel.isEmpty())detailChip(left,"Carousel",f.carousel,"baggage");
-            long now=System.currentTimeMillis(),at=Board.eta(f);
+            if(!actual&&f.estimated!=null&&f.estimated!=when&&f.estimated!=f.scheduled){
+                String value=rowClock(f.estimated,groupTime);
+                TextView estimate=text(tr("Est.")+" "+value,sizeFor(11,12,13),s.delayed?(dark?0xffffcf71:0xff945000):muted,true);
+                estimate.setContentDescription(tr("Estimated")+" "+value);
+                estimate.setGravity(Gravity.END);estimate.setMaxWidth(max);right.addView(estimate);
+            }
             if(prefs.getBoolean("eta",true)&&f.actual==null&&s.state.isOpen()){
-                TextView countdown=text(Ui.countdown(at,now),sizeFor(11,12,13),at+60000L<=now?(dark?0xffffcf71:0xff945000):muted,false);
-                countdown.setGravity(Gravity.END);right.addView(countdown,new LinearLayout.LayoutParams(-2,-2));
+                TextView countdown=text(Ui.countdown(due,now),sizeFor(11,12,13),due+60000L<=now?(dark?0xffffcf71:0xff945000):muted,false);
+                countdown.setGravity(Gravity.END);countdown.setMaxWidth(max);right.addView(countdown);
             }
-            LinearLayout sub=stack?col():row();sub.setGravity(Gravity.END);if(f.estimated!=null&&f.estimated!=order(f)&&f.estimated!=f.scheduled){boolean same=FlightLogic.midnight(when)==FlightLogic.midnight(f.estimated);
-                String value=same?clock(f.estimated):time(f.estimated);
-                TextView est=badge(value,"clock",s.delayed?0xffc98420:muted,10);
-                est.setContentDescription(tr("Estimated")+" "+value);sub.addView(est);}if(prefs.getBoolean("gate",true)&&!f.gate.isEmpty()){TextView gate=badge(f.gate,"gate",muted,10);gate.setContentDescription(tr("Gate")+" "+f.gate);gate.setMaxWidth(dp(68));LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-2,-2);if(sub.getChildCount()>0){if(stack)gp.topMargin=dp(2);else gp.leftMargin=dp(3);}sub.addView(gate,gp);}if(sub.getChildCount()>0){LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-2,-2);sp.topMargin=dp(sizeFor(1,2,4));right.addView(sub,sp);}if(stack)cell(item,right,.9f);else item.addView(right,new LinearLayout.LayoutParams(-2,-2));return item;
+            item.addView(right,new LinearLayout.LayoutParams(-2,-2));
+            return item;
         }
     }
     @Override public void onRequestPermissionsResult(int id,String[] permissions,int[] result){

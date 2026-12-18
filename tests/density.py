@@ -97,6 +97,10 @@ assert find('Opening 09:50').get('text')=='09:50'
 x0,_,x1,_=bounds(find('Check-in 30'))
 assert 0<x1-x0<240, (x0,x1)
 find('Gate 101')
+find('To SHJ')
+find('Arrivals')
+find('Departures')
+assert bounds(find('Check-in 30'))[1]==bounds(find('Gate 101'))[1]
 find('Filters')
 find('Report')
 capture('shared')
@@ -196,3 +200,31 @@ for label in ['ანგარიში','ფილტრები','ცვლ�
     assert 0<=x<r<=840 and 0<=y<b<=1850 and r-x>=110,(label,x,y,r,b)
 capture('ka-narrow')
 print('PASS English and Georgian controls at 411 dp and Georgian at 320 dp',flush=True)
+
+
+# Match the supplied all-flights AMOLED board. Count whole ListView rows,
+# excluding any partly visible item at the bottom of the viewport.
+adb('wm','size','1080x2400')
+seen=[]
+for style,name in enumerate(['compact','normal','comfortable']):
+    adb('am','force-stop',package)
+    adb('am','start','-W','-n',package+'/.MainActivity','--ei','sample',style)
+    wait_for_text('LY5108')
+    find('From GYD')
+    find('To TLV')
+    find('Actual 12:41')
+    root=screen()
+    items=root.findall(".//node[@class='android.widget.ListView']/node")[1:]
+    h=[bounds(n)[3]-bounds(n)[1] for n in items]
+    count=sum(i>=h[0]-1 for i in h)
+    seen.append(count)
+    print('AMOLED',name,'full flights',count,'heights',h,flush=True)
+    assert not any(n.get('text') in ('ARR','DEP') for n in root.iter('node'))
+    capture('dense-'+name)
+    if name=='normal':
+        tap('LY5108')
+        find('Completed')
+        find('12:41')
+        capture('finished')
+        tap('Close flight details')
+assert seen[0]>seen[1]>seen[2]>=4,seen

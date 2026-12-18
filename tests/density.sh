@@ -29,10 +29,29 @@ mv original.xml "$manifest"
 python3 - <<'PY'
 from pathlib import Path
 p=Path('app/src/main/java/ge/usltd/tbsflights/TavApi.java')
-s=p.read_text().replace('final class TavApi {','final class TavApi { static volatile boolean changeGate;')
+s=p.read_text().replace('final class TavApi {','final class TavApi { static volatile boolean changeGate,fullBoard;')
 a=s.index('        HttpURLConnection conn=')
 b=s.index('    static String unwrap',a)
 p.write_text(s[:a]+'''        JSONArray rows=new JSONArray();
+        if(fullBoard){
+            boolean arr=leg.equals("ARR");
+            String end=arr?"origin":"destination";
+            String[] codes=arr?new String[]{"J2","TK","WZ"}:new String[]{"LY","LH","G9"};
+            String[] routes=arr?new String[]{"GYD","IST","KUF"}:new String[]{"TLV","MUC","SHJ"};
+            for(int i=0;i<12;i++){
+                long scheduled=w.start+(arr?7:120)*60000L+i*900000L;
+                String planned=FlightLogic.fmt(scheduled,"dd.MM.yyyy HH:mm");
+                String actual=FlightLogic.fmt(scheduled+(i%2==0?41:-6)*60000L,"dd.MM.yyyy HH:mm");
+                rows.put(new JSONObject().put("flightLeg",arr?"ARRIVAL":"DEPARTURE")
+                    .put("stad",planned).put("etad",planned).put("atad",actual)
+                    .put("flightNumber",Integer.toString((arr?2823:5108)+i))
+                    .put("airlineIata",codes[i%3]).put("airlineName",codes[i%3]+" Airlines")
+                    .put("path",new JSONObject().put(end,new JSONObject().put(end+"Iata",routes[i%3])))
+                    .put("checkin",arr?"":"03").put("carousel",arr?"02":"").put("gate",arr?"":"102")
+                    .put("remark",new JSONObject().put("remarkEn",arr?"LANDED":"DEPARTED")));
+            }
+            return new JSONObject().put("flights",rows);
+        }
         if("ARR".equals(leg))rows.put(new JSONObject().put("flightLeg","ARRIVAL")
             .put("stad",FlightLogic.fmt(w.start+(w.start==FlightLogic.window(System.currentTimeMillis(),true).start?10800000L:60000L),"dd.MM.yyyy HH:mm"))
             .put("flightNumber","G9298").put("remark",new JSONObject().put("remarkEn","ON TIME")));
@@ -79,6 +98,11 @@ activity=p.with_name('MainActivity.java')
 text=activity.read_text().replace('routeSheet.bind(f);',"""routeSheet.bind(f);
         if(!TavApi.changeGate)handler.postDelayed(()->{TavApi.changeGate=true;refresh();},1500);""")
 activity.write_text(text.replace('        black=prefs.getBoolean("black",false);','''        try{
+            int sample=getIntent().getIntExtra("sample",-1);
+            TavApi.fullBoard=sample>=0;
+            if(TavApi.fullBoard)prefs.edit().putBoolean("black",true).putBoolean("ka",false)
+                .putBoolean("all",true).putBoolean("counter",true).putBoolean("bags",true).putBoolean("gate",true)
+                .putInt("density",sample).apply();
             SharedPreferences fixture=getSharedPreferences("roundtrip",0);
             fixture.edit().clear().putInt("lead",137).putInt("muteFrom",1380).putInt("muteTo",420).apply();
             String json=DutyData.config(fixture);

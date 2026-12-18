@@ -60,13 +60,13 @@ final class Updates {
         expanded=false;
         LinearLayout box=new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(20),dp(8),dp(20),0);
+        box.setPadding(dp(18),dp(3),dp(18),0);
         TextView current=new TextView(a);
         current.setText(tr("Installed")+"  "+version(installed));
         current.setTextSize(15);
         box.addView(current);
         channel=new CheckBox(a);
-        channel.setText(tr("Include prereleases"));
+        channel.setText(tr("Include prereleases"));channel.setTextSize(14);
         channel.setChecked(preview);
         box.addView(channel);
         status=new TextView(a);
@@ -82,10 +82,10 @@ final class Updates {
         notes=new TextView(a);
         notes.setTextSize(14);
         notes.setMovementMethod(LinkMovementMethod.getInstance());
-        notes.setLineSpacing(dp(2),1);
+        notes.setLineSpacing(dp(1),1);
         notes.setPadding(0,dp(6),0,dp(10));
         box.addView(notes);
-        history=new Button(a);history.setAllCaps(false);
+        history=new Button(a);a.styleCommand(history);
         history.setOnClickListener(v->{expanded=!expanded;render();});
         box.addView(history);
         ScrollView scroll=new ScrollView(a);
@@ -125,7 +125,13 @@ final class Updates {
         history.setVisibility(older>0?View.VISIBLE:View.GONE);
         history.setText(tr(expanded?"Show latest changes":"Show previous versions"));
         notes.setVisibility(raw.isEmpty()?View.GONE:View.VISIBLE);
-        notes.setText(markdown(older>0&&!expanded?raw.substring(0,older):raw));
+        String shown=older>0&&!expanded?raw.substring(0,older):raw;
+        if(selected!=null){
+            String base=selected.optString("version").split("-")[0];
+            if(shown.startsWith("## "+base+"\n"))
+                shown="## "+tr("What’s new")+"\n"+shown.substring(base.length()+4).trim();
+        }
+        notes.setText(markdown(shown.trim()));
     }
     private static InputStream get(String address)throws IOException{
         URL url=new URL(address);
@@ -255,7 +261,7 @@ final class Updates {
                     String name=result.optString("version");
                     int comparison=UpdateFiles.compare(name,installed);
                     if(comparison>0)message=version(name)+" · "+tr(ready?"SHA-256 verified":"Update available");
-                    else if(failure.isEmpty())message=tr(comparison==0?"Up to date":"No newer release")+" · "+version(name);
+                    else if(failure.isEmpty())message=comparison==0?tr("Up to date"):tr("No newer release")+" · "+version(name);
                 }
                 if(!failure.isEmpty())message+=(message.isEmpty()?"":"\n")+failure+
                     (result==null?"":" · "+tr("Using saved release info"));
@@ -349,6 +355,7 @@ final class Updates {
             }
             out.append("\n");
         }
+        if(out.length()>0)out.delete(out.length()-1,out.length());
         return out;
     }
 }

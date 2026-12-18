@@ -1,3 +1,9 @@
+## 2.20.0
+
+- Read Arrivals and Departures in full. Each flight shows its origin or destination beside the number.
+- See more flights at once. Airline tails have a white background, and counter, gate and carousel badges sit beside the status.
+- Completed flights show the actual time when reported. Flight details and updates take less space.
+
 ## 2.19.2
 
 - Keep the open flight details in sync when a gate, time or status changes. Keep your place when editing notes.

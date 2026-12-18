@@ -15,9 +15,29 @@ final class Ui {
         long n=(long)Math.ceil((at-now)/60000.0);
         return n==0?tr("Due now"):tr(n<0?"Past":"In")+" "+duration(n);
     }
+    static String route(boolean arrival,String code){
+        if(code==null||code.trim().isEmpty())return tr(arrival?"Arrival":"Departure");
+        if(ka)return code+(arrival?"-დან":"-ში");
+        return (arrival?"From ":"To ")+code;
+    }
     static String tr(String s){
         if(!ka)return s;
         switch(s){
+            case "Arrivals": return "ჩამოფრენები";
+            case "Departures": return "გაფრენები";
+            case "Yesterday": return "გუშინ";
+            case "Show all flights": return "ყველა რეისის ჩვენება";
+            case "Completed": return "დასრულებული";
+            case "Cancelled": return "გაუქმებული";
+            case "Diverted": return "გადამისამართებული";
+            case "completed": return "დასრულდა";
+            case "counted": return "ჩათვლილი";
+            case "What’s new": return "რა შეიცვალა";
+            case "Check-in times · Tbilisi": return "რეგისტრაციის დრო · თბილისი";
+            case "From": return "საიდან";
+            case "To": return "სად";
+            case "Arrivals use the 10:00 to 10:00 duty. Departures include check-in already in progress and openings through the selected minute tomorrow.": return "ჩამოფრენები ითვლება 10:00-დან მომდევნო 10:00-მდე. გაფრენებში შედის მიმდინარე რეგისტრაცია და ხვალ არჩეული წუთის ჩათვლით გახსნილი რეგისტრაციები.";
+
             case "Preview": return "საცდელი";
             case "Latest stable version": return "ბოლო სტაბილური ვერსია";
             case "No newer release": return "უფრო ახალი ვერსია არ არის";
@@ -172,7 +192,6 @@ final class Ui {
             case "Check-in times": return "რეგისტრაციის დრო";
             case "Check-in before departure (min)": return "რეგისტრაცია გაფრენამდე (წთ)";
             case "Airline and destination rules": return "ავიაკომპანიისა და მიმართულების წესები";
-            case "ARR uses scheduled time from 10:00 to the next 10:00. DEP includes ongoing check-in and openings through the selected minute tomorrow.": return "ჩამოფრენები ითვლება განრიგით 10:00-დან მომდევნო 10:00-მდე. გაფრენებში შედის მიმდინარე რეგისტრაცია და ხვალ არჩეული წუთის ჩათვლით გახსნილი რეგისტრაციები.";
             case "No published flights for this duty": return "ამ მორიგეობის რეისები გამოქვეყნებული არ არის";
             case "No schedule saved for this duty": return "ამ მორიგეობის განრიგი შენახული არ არის";
             case "Included in": return "ითვლება";
@@ -271,8 +290,6 @@ final class Ui {
             case "Shift": return "ცვლა";
             case "Remaining": return "დარჩა";
             case "Both": return "ორივე";
-            case "ARR": return "ჩამ.";
-            case "DEP": return "გაფ.";
             case "Arrival": return "ჩამოფრენა";
             case "Departure": return "გაფრენა";
             case "total": return "სულ";

@@ -73,7 +73,7 @@ final class Journal {
             if((mask&4)!=0&&(actual==0||f.actual!=null&&f.actual-f.scheduled>=actual*60000L))mask|=8;
             if(delay>0&&Board.eta(f)-f.scheduled<60000L*delay)mask&=~4;
             String message=diff(a,b,mask);
-            if(!message.isEmpty())messages.put(f.key,f.number+" · "+tr(f.arrival?"ARR":"DEP")+" · "+message);
+            if(!message.isEmpty())messages.put(f.key,f.number+" · "+tr(f.arrival?"Arrival":"Departure")+" · "+message);
         }
         if(log!=null)ed.putString("events",log.toString()).putInt("unread",unread);
         ed.apply();prune(c,false);

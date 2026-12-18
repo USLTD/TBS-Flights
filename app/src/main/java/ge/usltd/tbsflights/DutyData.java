@@ -108,7 +108,7 @@ final class DutyData {
                 if(a&&b&&status.state.isOpen())shared.add(f.number+" · "+f.route+" · "+fmt(f.scheduled,"HH:mm")+" · "+tr(status.displayLabel()));
                 JSONObject entry=note(p,f);int n=seats(entry,f);
                 long activity=Board.activity(p,f);
-                grid.add(new String[]{f.number,tr(f.arrival?"ARR":"DEP"),f.arrival?f.route+" → TBS":"TBS → "+f.route,
+                grid.add(new String[]{f.number,tr(f.arrival?"Arrival":"Departure"),f.arrival?f.route+" → TBS":"TBS → "+f.route,
                     full(f.scheduled),full(f.estimated),full(f.actual),full(activity),tr(status.displayLabel()),f.gate,f.checkin,f.carousel,type(entry,f),reg(entry,f),n>0?""+n:""});
                 if(status.state==State.CANCELLED||status.state==State.DIVERTED)continue;
                 if(n>0){known++;totalSeats+=n;}
@@ -126,7 +126,7 @@ final class DutyData {
             lines.add(full(w.start)+" → "+full(two==null?w.end:two.end));
             lines.add(tr("Remaining")+" "+counts.remaining+" · "+tr("Counted")+" "+counts.total());
             lines.add(tr("Check-in open")+" +"+counts.counterOpen+" · "+tr("Boarding")+" +"+counts.boarding+" · "+tr("Last call")+" +"+counts.lastCall);
-            lines.add(tr("done")+" "+counts.completed+" · "+tr("cancelled")+" "+counts.cancelled+" · "+tr("diverted")+" "+counts.diverted);
+            lines.add(tr("Completed")+" "+counts.completed+" · "+tr("Cancelled")+" "+counts.cancelled+" · "+tr("Diverted")+" "+counts.diverted);
             lines.add(tr("Projected peak")+" "+peak+(at==0?"":" · "+full(at)));
             lines.add(tr("Flights with seat data")+" "+known+"/"+(grid.size()-1-counts.cancelled-counts.diverted));
             lines.add(tr("Estimated passengers")+" · "+(known==0?"—":Math.round(totalSeats*load/100.0)+" ("+load+"%)"));
