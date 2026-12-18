@@ -40,7 +40,7 @@ Set **Options → Sector rotation → My sector**. The default is Sector 4. The 
 
 For a temporary three-sector schedule, select **Sector away** and the inclusive first and last dates of reassignment. Set a reference date before the change. Leave **None** selected until the dates are known. The board skips the reassigned sector and resumes normal numeric order after the final day. If the returning order differs, set a new confirmed reference once the rotation resumes. One temporary interval can be configured at a time.
 
-**Two-duty timeline** shows the duty on shift and the incoming one, or a calendar date and its successor. Each TAV key appears once. Flights qualifying for both are labeled **Both duties** and placed in the first section. Tap **Shared flights only** to isolate them. Tap **Single duty** to return. The two sections use the selected sort order independently.
+**2 duties** shows the duty on shift and the incoming one, or a calendar date and its successor. Each TAV key appears once. Flights qualifying for both are labeled **Both duties** and placed in the first section. Tap **Shared only** on Android or **Shared flights only** on the web to isolate them. Tap **1 duty** to return. The two sections use the selected sort order independently.
 
 ## Counting rules
 
@@ -68,11 +68,11 @@ Set **Options → Check-in times** for the two passenger clocks and global check
 
 ## Using the board
 
-- **Passenger activity** sorts departures by expected check-in opening and arrivals by estimated landing, falling back to schedule. Tap to switch to the scheduled order. Day dividers and collapsible hours follow the selected order.
-- **Filters** offers delayed departures and arrivals due within 45 minutes. Save a named combination of direction, search, delay and time horizon to reuse it from the board. Swipe the Android tool strip horizontally to reach more shortcuts. The separate match count keeps the summary on the full selected duty or timeline.
+- **↕ Activity** sorts departures by expected check-in opening and arrivals by estimated landing, falling back to schedule. Tap to switch to the scheduled order. Day dividers and collapsible hours follow the selected order.
+- **Filters** offers delayed departures and arrivals due within 45 minutes. Save a named combination of direction, search, delay and time horizon to reuse it from the board. Shortcuts wrap onto extra lines when needed. The separate match count keeps the summary on the full selected duty or timeline.
 - Tap a **+N** badge to inspect that direction and status. Swipe the list left for departures or right for arrivals. Pull down at the top to refresh. Tap the compact summary to expand it. **Jump to now** finds the nearest visible flight in the selected order.
 - **Row details** controls gate, check-in counter, carousel and countdown. The countdown follows estimated flight time. Choose density, AMOLED black and English or ქართული in Options.
-- **Outlook** shows cumulative openings in 30, 60 and 90 minutes, peak overlap and published schedule coverage by direction. Each bar counts active flights whose passenger windows overlap that half hour. Tap a bar to inspect them. The first and last bars can be partial. Each flight can appear in several bars. Published coverage shows the first and last returned schedules before filtering.
+- **Outlook** shows cumulative openings in 30, 60 and 90 minutes, peak overlap and published schedule coverage by direction. Peak overlap counts simultaneous flights. Each bar counts all flights active at any point during that half hour, so it can exceed the peak. Tap a bar to inspect them. The first and last bars can be partial. Each flight can appear in several bars. Published coverage shows the first and last returned schedules before filtering.
 - **Changes** keeps unread observations until marked read. Open **History** to revisit read events or inspect one flight from its details. The app timestamps changes when this device observes them. Matching uses the TAV key where available and otherwise uses direction, number, schedule and route.
 
 ## Reports, annotations and transfers
@@ -113,7 +113,7 @@ Both apps recalculate the visible board every 30 seconds and on return to the fo
 
 Tap the sync time for the last successful observation. **Saved** identifies a cached active remark on an offline or stale board, or after the expected time has passed. The apps continue to update countdowns, local workload estimates and duty selection. They never infer boarding, a closed gate, a landing or a departure from elapsed time. The last TAV status still determines the counts. A later successful sync compares observations and can trigger alerts. Changes that happen and revert between observations cannot be reconstructed.
 
-Open both duties online before disconnecting. On the PWA, **Options → Offline access** can save both at once. A missing schedule is shown as unavailable. In **Options → Refresh and alerts**, review notification access. Android also checks the flight alert channel, and requests permission when you first pin. Denying notifications preserves pins and history. The PWA needs an open app and a connection to observe new changes.
+Open both duties online before disconnecting. On the PWA, **Options → Offline access → Save both duties offline** saves both at once. In a browser, open **Install & offline access** for the same action. A missing schedule is shown as unavailable. In **Options → Refresh and alerts**, review notification access. Android also checks the flight alert channel, and requests permission when you first pin. Denying notifications preserves pins and history. The PWA needs an open app and a connection to observe new changes.
 
 ## In-app updates
 

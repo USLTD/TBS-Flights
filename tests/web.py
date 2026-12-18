@@ -101,6 +101,14 @@ with sync_playwright() as pw:
     capture(mobile,'android-banner')
     mobile.click('#dismiss')
     assert mobile.is_hidden('#android')
+    # A controlled WebKit reload may bypass browser routes. Force a GitHub
+    # outage in the page so a live release cannot overwrite the test version.
+    assert mobile.evaluate("JSON.parse(localStorage.getItem('tbs.apk')).tag_name")==tag
+    mobile.add_init_script('''{
+        const original=window.fetch;
+        window.fetch=(url,opts)=>String(url).startsWith('https://api.github.com/') ?
+            Promise.resolve(new Response('',{status:503})):original(url,opts);
+    }''')
     mobile.reload(wait_until='domcontentloaded')
     mobile.click('#options')
     assert mobile.is_hidden('#android')
