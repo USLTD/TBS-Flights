@@ -1,5 +1,5 @@
 const prefix='tbs-flights-'+self.registration.scope;
-const shell=prefix+'-shell-18',logos=prefix+'-logos';
+const shell=prefix+'-shell-19',logos=prefix+'-logos';
 const assets=['./','./index.html','./app.js','./lang.js','./install.js','./maskable.png','./data.js','./duty.js','./style.css','./icons.js','./manifest.webmanifest','./apple-touch-icon.png','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const cache=await caches.open(shell);
@@ -13,15 +13,20 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
 async function logo(req){
   const c=await caches.open(logos),hit=await c.match(req);
   if(hit)return hit;
-  const res=await fetch(req);
-  if(res.ok||res.type==='opaque'){
-    try{
-      await c.put(req,res.clone());
-      const keys=await c.keys();
-      for(const k of keys.slice(0,Math.max(0,keys.length-48)))await c.delete(k);
-    }catch{}
-  }
-  return res;
+  // A slow optional image must not leave a fetch event pending during an update.
+  const ac=new AbortController(),timeout=setTimeout(()=>ac.abort(),5000);
+  try{
+    const res=await fetch(req,{signal:ac.signal});
+    if(res.ok||res.type==='opaque'){
+      try{
+        await c.put(req,res.clone());
+        const keys=await c.keys();
+        for(const k of keys.slice(0,Math.max(0,keys.length-48)))await c.delete(k);
+      }catch{}
+    }
+    return res;
+  }catch{return Response.error()}
+  finally{clearTimeout(timeout)}
 }
 self.addEventListener('fetch',e=>{
   const req=e.request;
@@ -36,6 +41,7 @@ self.addEventListener('fetch',e=>{
   })());
 });
 self.addEventListener('message',e=>{
+  if(e.data==='activate'){e.waitUntil(self.skipWaiting());return}
   if(e.data!=='check-shell'||!e.ports[0])return;
   e.waitUntil((async()=>{
     const c=await caches.open(shell);

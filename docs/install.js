@@ -64,6 +64,7 @@ async function checkApp(){
     await registration.update();
     const worker=registration.installing||registration.waiting||
       (registration.active!==previous?registration.active:null);
+    if(worker?.state==='installed')worker.postMessage('activate');
     if(worker)await new Promise(resolve=>{
       const done=()=>{clearTimeout(timer);worker.removeEventListener('statechange',onstate);resolve()};
       const onstate=()=>{if(['activated','redundant'].includes(worker.state))done()};
@@ -72,6 +73,8 @@ async function checkApp(){
     });
     if(!worker)label='Up to date';
     else if(worker.state==='activated'&&previous&&worker!==previous)showUpdate();
+    else if(worker.state==='installed'||worker.state==='activating')label='Finishing update…';
+    else if(worker.state==='installing')label='Downloading update…';
   }catch{}
   finally{checking=false;updateState(label)}
 }
@@ -100,7 +103,13 @@ async function register(){
       const next=registration.installing||registration.waiting;
       if(!next||!registration.active||next===registration.active)return;
       const changed=()=>{
+        if(next.state==='installed'){
+          // Installation has finished. Only offer Reload after activation.
+          next.postMessage('activate');
+          updateState('Finishing update…');
+        }
         if(next.state==='activated')showUpdate();
+        if(next.state==='redundant')updateState('Update check failed');
         if(['activated','redundant'].includes(next.state))next.removeEventListener('statechange',changed);
       };
       next.addEventListener('statechange',changed);changed();

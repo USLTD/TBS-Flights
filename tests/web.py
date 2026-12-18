@@ -2,13 +2,23 @@
 import http.server, json, sys, threading
 from playwright.sync_api import sync_playwright
 
+stalled=threading.Event()
+release=threading.Event()
 class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*args): pass
     upgrade=False
     def do_GET(self):
+        if self.path=='/stalled-tail.png':
+            stalled.set()
+            release.wait(18)
+            self.send_response(204)
+            self.end_headers()
+            return
         if self.path=='/docs/sw.js':
             print('Serving', 'replacement' if Handler.upgrade else 'original', 'service worker',flush=True)
-            data=(shell.replace("prefix+'-shell-","prefix+'-shell-test-",1) if Handler.upgrade else shell).encode()
+            # Point one test URL through the real logo fetch handler.
+            worker=shell.replace("if(req.destination==='image'&&","if(req.url.endsWith('/stalled-tail.png')||req.destination==='image'&&")
+            data=(worker.replace("prefix+'-shell-","prefix+'-shell-test-",1) if Handler.upgrade else worker).encode()
             self.send_response(200)
             self.send_header('Content-Type','application/javascript')
             self.send_header('Cache-Control','no-store')
@@ -210,6 +220,15 @@ with sync_playwright() as pw:
     page.wait_for_selector('#checkApp:enabled')
     # Publish an actual replacement. Reload through the app, then verify that
     # the new shell still has the schedules and detects a no-op update.
+    # Keep an optional image request open across a replacement. The worker
+    # must abort the image before the server responds, even if offline.
+    page.evaluate("""()=>{
+        const img=new Image();
+        img.onerror=()=>window.tailStopped=true;
+        img.src='/stalled-tail.png';
+        window.pendingLogo=img;
+    }""")
+    assert stalled.wait(4),'The delayed image request never reached the test server'
     Handler.upgrade=True
     page.click('#checkApp')
     try:
@@ -221,6 +240,9 @@ with sync_playwright() as pw:
         raise
     page.wait_for_function("document.querySelector('#checkApp').textContent==='Reload'")
     assert page.evaluate("async()=> (await caches.keys()).some(k=>k.includes('-shell-test-'))")
+    page.wait_for_function("window.tailStopped===true",timeout=8000)
+    release.set()
+    print('PASS slow tail timed out and the update activated',flush=True)
     capture(page,'upgrade')
     with page.expect_navigation(wait_until='domcontentloaded'):
         page.click('#checkApp')

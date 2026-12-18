@@ -323,6 +323,8 @@ const words={
   "Install": "დაყენება",
   "Include prereleases": "წინასწარი ვერსიების ჩათვლით",
   "Installed": "დაყენებულია",
+  "Downloading update…": "განახლება იტვირთება…",
+  "Finishing update…": "განახლება სრულდება…",
   "Checking for updates…": "განახლებების შემოწმება…",
   "SHA-256 verified": "SHA-256 დადასტურებულია",
   "available": "ხელმისაწვდომია",
