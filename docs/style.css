@@ -209,7 +209,10 @@ nav button,.quick button,.hour{min-height:var(--control)}
 #board{overflow-anchor:none;padding-bottom:54px}
 #extra .settings button,#rules,#events,#alarm,.event{background:var(--bg);border:1px solid var(--line);padding:9px;border-radius:8px;overflow-wrap:anywhere}
 .event div{padding:5px 0}
-#extra input,#extra select{max-width:58%;min-width:0}
+#extra input{max-width:58%;min-width:0}
+.settings select{flex:none;max-width:100%}
+#extra select:is(#mine,#sector,#away){min-width:7.5em}
+#extra label:has(#kind){flex-wrap:wrap}
 #chart .slot{display:grid;width:100%;grid-template-columns:auto 1fr 2em;gap:8px;align-items:center;padding:8px 0;font-size:13px}
 .slot span+span{background:var(--line);border-radius:3px}
 .slot i{display:block;height:15px;border-radius:3px;background:var(--blue)}
@@ -228,8 +231,8 @@ nav button,.quick button,.hour{min-height:var(--control)}
 .calendar-value input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}
 .calendar-value:focus-within{outline:2px solid var(--blue)}
 /* Keyboard users can see and edit the native date segments directly. */
-#extra .calendar-value input:focus-visible{opacity:1;background:var(--bg);font:inherit}
-.calendar-value input:focus-visible::-webkit-calendar-picker-indicator{position:static;width:1em;height:1em}
+#extra .calendar-value input.editing:focus{opacity:1;background:var(--bg);font:inherit}
+.calendar-value input.editing:focus::-webkit-calendar-picker-indicator{position:static;width:1em;height:1em}
 #invalid{color:var(--red)}
 #roster{font-weight:600;background:var(--bg);color:var(--blue)}
 #paper{display:none}

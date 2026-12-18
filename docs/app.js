@@ -73,6 +73,10 @@ function bindDate(id){
   const field=$(id);
   const update=()=>field.previousElementSibling.querySelector('b').textContent=
     field.value?field.value.split('-').reverse().join('/'):'—';
+  field.addEventListener('keydown',e=>{
+    if(/^(Arrow|[0-9]|Backspace|Delete)/.test(e.key))field.classList.add('editing');
+  });
+  for(const type of ['blur','pointerdown'])field.addEventListener(type,()=>field.classList.remove('editing'));
   field.addEventListener('input',update);
   field.addEventListener('change',update);
   update();

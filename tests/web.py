@@ -399,6 +399,9 @@ with sync_playwright() as pw:
     page.select_option('#away','1')
     page.fill('#first','2027-06-01')
     page.fill('#last','2027-06-30')
+    assert page.locator('#sector').bounding_box()['width'] >= page.locator('select#mine').bounding_box()['width']
+    assert page.locator('#extra').evaluate('d=>d.scrollWidth<=d.clientWidth+1')
+    assert page.locator('#last').evaluate("d=>getComputedStyle(d).opacity==='0'")
     capture(page,'rotation')
     assert page.locator('.calendar-value b').all_text_contents()==['17/12/2026','01/06/2027','30/06/2027']
     page.click('#extra .bar button')
