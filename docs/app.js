@@ -17,7 +17,7 @@ function status(f,stale){
   return pill((saved?tr('Saved')+' · ':'')+label,glyph[f.state],saved?'saved-status':f.state);
 }
 const localTime=(t,reference)=>iso(t)===iso(reference)?clock(t):stamp(t);
-const dayLabel=t=>iso(t)===iso(Date.now())?tr('Today'):iso(t)===iso(Date.now()+DAY)?tr('Tomorrow'):'';
+const dayLabel=t=>iso(t)===iso(Date.now())?tr('Today'):iso(t)===iso(Date.now()+DAY)?tr('Tomorrow'):iso(t)===iso(Date.now()-DAY)?tr('Yesterday'):'';
 const dir=f=>f.arr?'ARR':'DEP';
 // Keep a visible fallback throughout a slow load, a failed logo or a cold offline start.
 const mark=f=>'<span class="airline-mark">'+icon('plane')+(f.logo?'<img loading="lazy" referrerpolicy="no-referrer" alt="" src="https://mobileapp.tavitlab.com/airlines-new/'+esc(f.logo)+'.png">':'')+'</span>';
@@ -240,7 +240,7 @@ const field=(id,label,value)=>'<label>'+tr(label)+'<input type="number" min="0" 
 function history(key,all=!!key){
   const events=journal.filter(e=>(!key||e.key===key)&&(all||!e.read));
   panel(tr(key?'History':'Changes'),(key?'':button('toggleLog',all?'Unread':'History'))+(events.some(e=>!e.read)?button('mark','Mark all read'):'')+
-    (events.map((e,i)=>'<section class="event"><b>'+esc(e.num)+' · '+tr(e.key.split('|')[0])+' · '+stamp(e.at)+'</b><div>'+esc(desc(e.fields))+'</div>'+
+    (events.map((e,i)=>'<section class="event"><b>'+esc(e.num)+' · '+tr(e.key.startsWith('ARR|')?'Arrival':'Departure')+' · '+stamp(e.at)+'</b><div>'+esc(desc(e.fields))+'</div>'+
       (e.read?'':'<button data-read="'+i+'">'+tr('Mark read')+'</button>')+'</section>').join('')||tr('No changes')));
   if($('toggleLog'))$('toggleLog').onclick=()=>history(key,!all);
   const mark=list=>{list.forEach(e=>e.read=true);save('journal',journal);history(key,all);render()};
@@ -290,7 +290,7 @@ function filterEditor(){
   panel(tr('Filters'),defaults.map((p,i)=>button('default'+i,p.name)).join('')+
     saved.map((p,i)=>'<button data-delete="'+i+'">'+tr('Remove')+' · '+esc(p.name)+'</button>').join('')+
     '<label>'+tr('Name')+'<input id="fname" type="text" maxlength="35" required></label>'+
-    '<label>'+tr('Direction')+'<select id="fdir">'+['Both','ARR','DEP'].map(t=>'<option>'+tr(t)+'</option>').join('')+'</select></label>'+
+    '<label>'+tr('Direction')+'<select id="fdir">'+['Both','Arrivals','Departures'].map(t=>'<option>'+tr(t)+'</option>').join('')+'</select></label>'+
     '<label>'+tr('Find flights')+'<input id="fquery" type="text"></label>'+check('late','Delayed only',false)+field('due','Due within (min)',0)+button('create','Save filter'));
   $('fdir').selectedIndex=prefs.direction;$('fquery').value=$('query').value;
   defaults.forEach((p,i)=>$('default'+i).onclick=()=>{choose(p);extra.close()});
@@ -321,7 +321,8 @@ function tools(w,full){
     saved.map((p,i)=>'<button data-preset="'+i+'" aria-pressed="'+(p===preset)+'">'+esc(p.name)+'</button>').join('');
   if($('shared'))$('shared').onclick=()=>{shared=!shared;bar=null;folded.clear();render()};
   const list=full||[];
-  $('mini').textContent=!list.length?tr(full?'No flights published':'Loading flights…'):tr('Remaining')+' '+counts(list).remaining+' · '+tr('ARR')+' '+counts(list.filter(f=>f.arr)).remaining+' · '+tr('DEP')+' '+counts(list.filter(f=>!f.arr)).remaining+' ▾';
+  $('mini').textContent=!list.length?tr(full?'No flights published':'Loading flights…'):tr('Arrivals')+' '+counts(list.filter(f=>f.arr)).remaining+' · '+tr('Departures')+' '+counts(list.filter(f=>!f.arr)).remaining+' ▾';
+  $('mini').setAttribute('aria-label',(list.length?tr('Remaining')+' '+counts(list).remaining+' · ':'')+$('mini').textContent+' · '+tr('Show counts'));
 }
 function plot(){
   const max=Math.max(1,...bars.map(b=>b.rows.length));
@@ -407,7 +408,7 @@ function cached(w,list=snapshots){
 }
 const pins=new Set(read('pins',[])),folded=new Set();
 let badge='',onlyPins=false,plan='';
-const category={counter:'Counter open',boarding:'Boarding',call:'Last call',cancel:'cancel',done:'done',divert:'divert',closed:'Excluded'};
+const category={counter:'Counter open',boarding:'Boarding',call:'Last call',cancel:'Cancelled',done:'Completed',divert:'Diverted',closed:'Excluded'};
 const hourKey=f=>stamp(orderTime(f)).slice(0,-2)+'00';
 function forecast(rows,all,w){
   bars=slots(rows,w,Date.now());
@@ -418,7 +419,7 @@ function forecast(rows,all,w){
   for(const arr of [true,false]){
     const list=all.filter(f=>f.arr===arr);
     const first=list[0]?.t,last=list.at(-1)?.t;
-    lines.push(tr(arr?'ARR':'DEP')+' · '+(!first?'—':stamp(first)+(first===last?'':' → '+localTime(last,first))));
+    lines.push(tr(arr?'Arrivals':'Departures')+' · '+(!first?'—':stamp(first)+(first===last?'':' → '+localTime(last,first))));
   }
   plan=lines.join(String.fromCharCode(10));
   $('outlook').innerHTML='<span>'+tr('Outlook')+'</span><span>'+openings.join(' / ')+'</span>';
@@ -431,25 +432,33 @@ function summary(rows){
       [['counter','Counter open'],['boarding','Boarding'],['call','Last call']].map(([k,label])=>cls?'<button data-status="'+cls+'-'+k+'" aria-pressed="'+(badge===cls+'-'+k)+'">'+pill(rows?'+'+c[k]:'—',glyph[k],k,tr(title)+' '+tr(label)+' '+(rows?c[k]:'—'))+'</button>':'<small>'+tr(k==='counter'?'Counter':label)+'</small>').join('');
   }
   const list=rows||[],c=counts(list);
-  $('counts').innerHTML=group('Remaining',list,'')+(group('ARR',list.filter(f=>f.arr),'ARR'))+(group('DEP',list.filter(f=>!f.arr),'DEP'));
-  $('metrics').innerHTML=['total','done','cancel','divert'].map(k=>pill((rows?c[k]:'—')+' '+tr(({total:'Counted',cancel:'cancelled',divert:'diverted'})[k]||k),glyph[k]||'list',k)).join('');
+  $('counts').innerHTML=group('Remaining',list,'')+(group('Arrivals',list.filter(f=>f.arr),'ARR'))+(group('Departures',list.filter(f=>!f.arr),'DEP'));
+  $('metrics').innerHTML=['total','done','cancel','divert'].map(k=>pill((rows?c[k]:'—')+' '+tr(({total:'counted',done:'completed',cancel:'cancelled',divert:'diverted'})[k]||k),glyph[k]||'list',k)).join('');
+}
+function endpoint(f){
+  if(!f.route)return tr(f.arr?'Arrival':'Departure');
+  return ka?f.route+(f.arr?'-დან':'-ში'):(f.arr?'From ':'To ')+f.route;
 }
 function row(f,i,w,stale){
   const sharedTag=w.one&&included(f,w.one)&&included(f,w.two)?'<small>'+tr('Both duties')+'</small>':'';
   const when=orderTime(f),now=Date.now(),due=f.est||f.t;
-  const opening=activitySort&&!f.arr;
-  const label=tr(opening?'Check-in opens':when!==f.t?'Estimated':'Scheduled');
-  const scheduled=when!==f.t?'<small>'+tr('Sched.')+' '+localTime(f.t,when)+'</small>':'';
-  const estimate=f.est&&f.est!==when&&f.est!==f.t?'<small class="estimate">'+tr('Est.')+' '+localTime(f.est,when)+'</small>':'';
+  // Activity controls the section and date, even after a flight has finished.
+  const completed=f.state==='done',actual=completed&&f.actual;
+  const primary=actual||(completed?f.t:when),opening=activitySort&&!f.arr&&!completed;
+  const label=actual?'Actual':opening?'Check-in opens':primary!==f.t?'Estimated':'Scheduled';
+  const prefix=actual?tr('Actual')+' ':opening?icon('counter'):primary!==f.t?tr('Est.')+' ':'';
+  const scheduled=primary!==f.t?'<small>'+tr('Sched.')+' '+localTime(f.t,when)+'</small>':'';
+  const estimate=!actual&&f.est&&f.est!==primary&&f.est!==f.t?'<small class="estimate">'+tr('Est.')+' '+localTime(f.est,when)+'</small>':'';
   const eta=prefs.showEta&&open(f)&&!f.actual?'<small class="countdown '+(due+60000<=now?'warn':'')+'">'+countdown(due,now)+'</small>':'';
   const changes=f.delta?.length?'<small class="change">↻ '+esc(desc(f.delta))+'</small>':'';
   const meta=(prefs.showCheck&&f.checkin?pill(f.checkin,'counter','',tr('Check-in')+' '+f.checkin):'')+
     (prefs.showBags&&f.carousel?pill(f.carousel,'baggage','',tr('Carousel')+' '+f.carousel):'')+
     (prefs.showGate&&f.gate?pill(f.gate,'gate','',tr('Gate')+' '+f.gate):'');
-  return '<button class="flight" data-row="'+i+'"><span class="tile '+dir(f)+'">'+mark(f)+'<span>'+icon(f.arr?'arrive':'depart')+tr(dir(f))+'</span></span>'+
-    '<span class="main"><b>'+(pins.has(f.key)?'★ ':'')+esc(f.num)+' <span class="'+dir(f)+'">'+esc(f.route)+'</span></b>'+
+  const route='<span class="'+dir(f)+'">'+icon(f.arr?'arrive':'depart')+esc(endpoint(f))+'</span>';
+  return '<button class="flight" data-row="'+i+'"><span class="tile">'+mark(f)+'</span>'+
+    '<span class="main"><b>'+(pins.has(f.key)?'★ ':'')+esc(f.num)+' '+route+'</b>'+
     '<span class="meta">'+status(f,stale)+meta+'</span>'+sharedTag+'</span>'+
-    '<span class="end"><strong aria-label="'+label+' '+clock(when)+'">'+(opening?icon('counter'):when!==f.t?tr('Est.')+' ':'')+clock(when)+'</strong>'+
+    '<span class="end"><strong aria-label="'+tr(label)+' '+localTime(primary,when)+'">'+prefix+localTime(primary,when)+'</strong>'+
     scheduled+estimate+eta+'</span>'+changes+'</button>';
 }
 function render(){
@@ -482,8 +491,9 @@ function render(){
   $('stars').setAttribute('aria-pressed',onlyPins);
   $('reset').hidden=!badge&&!bar&&!preset;
   $('reset').textContent=(bar?stamp(bar.start)+' → '+clock(bar.end):preset?tr(preset.name):'')+' ×';
-  if(badge)$('reset').textContent=tr(badge.split('-')[0])+' · '+tr(category[badge.split('-')[1]])+' ×';
-  shown=prefs.summary&&!badge&&!onlyPins&&!bar&&!preset&&!$('query').value?[]:(rows||[]).filter(f=>bar?spans(f,w,bar.start,bar.end):badge?dir(f)+'-'+f.state===badge:onlyPins?pins.has(f.key):prefs.all||open(f));
+  if(badge)$('reset').textContent=tr(badge.startsWith('ARR-')?'Arrivals':'Departures')+' · '+tr(category[badge.split('-')[1]])+' ×';
+  const summaryOnly=prefs.summary&&!badge&&!onlyPins&&!bar&&!preset&&!$('query').value;
+  shown=summaryOnly?[]:(rows||[]).filter(f=>bar?spans(f,w,bar.start,bar.end):badge?dir(f)+'-'+f.state===badge:onlyPins?pins.has(f.key):prefs.all||open(f));
   // Shared flights stay with the outgoing duty. The incoming section
   // contains only additional flights, even with overlapping windows.
   const side=f=>w.two&&!included(f,w.one)?1:0;
@@ -498,7 +508,8 @@ function render(){
   $('board').innerHTML=(w.two?marker(w.one):'')+shown.map((f,i)=>{
     const split=side(f)&&(!i||!side(shown[i-1]));
     const prefix=split?marker(w.two):'';
-    const day=i&&!split&&date(orderTime(shown[i-1]))===date(orderTime(f))?'':'<div class="day">'+heading(orderTime(f))+'</div>';
+    const total=!i&&$('matches').hidden?'<span>'+shown.length+' '+tr('flights')+'</span>':'';
+    const day=i&&!split&&iso(orderTime(shown[i-1]))===iso(orderTime(f))?'':'<div class="day">'+heading(orderTime(f))+total+'</div>';
     if(!prefs.groups)return prefix+day+row(f,i,w,stale);
     const h=section(f),closed=folded.has(h);
     const title=i&&section(shown[i-1])===h?'':'<button class="hour" data-hour="'+h+'" aria-expanded="'+!closed+'">'+(closed?'▸':'▾')+' '+hourKey(f).slice(-5)+' · '+buckets.get(h)+'</button>';
@@ -520,9 +531,10 @@ function render(){
       if(badge)badge.outerHTML=status(latest,stale);
     }
   }
-  $('notice').textContent=!s?(offline?tr('No schedule saved for this duty'):error?tr('Refresh failed')+' · '+tr('Check your connection and try again.'): tr('Loading flights…')):
-    (stale?tr('Times keep updating. Status and gate are from the last sync.')+'\n':'')+(prefs.summary&&!badge&&!onlyPins&&!bar&&!preset&&!$('query').value?tr('Summary only'):shown.length?shown.length+' '+tr('flights'):full.length?tr('No matching flights'):tr('No published flights for this duty'))+
-    (error&&!offline?' · '+tr('Refresh failed'):'')+(writable?'':' · '+tr('Storage unavailable'));
+  const empty=summaryOnly?'Summary only':shown.length?'':full?.length?'No matching flights':'No published flights for this duty';
+  $('notice').textContent=!s?(offline?tr('No schedule saved for this duty'):error?tr('Refresh failed')+' · '+tr('Check your connection and try again.'):tr('Loading flights…')):
+    [stale&&tr('Times keep updating. Status and gate are from the last sync.'),empty&&tr(empty),
+      error&&!offline&&tr('Refresh failed'),!writable&&tr('Storage unavailable')].filter(Boolean).join('\n');
 }
 function remember(w,rows){
   if(!rows.length&&cached(w)?.rows.length)throw Error(tr('No flights published'));
@@ -535,7 +547,7 @@ function remember(w,rows){
     f.delta=changes(old,f);
     if(f.delta.length)journal.unshift({key:f.key,num:f.num,at:Date.now(),fields:f.delta,read:false});
     if(!quiet(prefs,Date.now())&&f.delta.length&&pins.has(f.key)&&shouldAlert(f.delta,alertsFor[f.key],f)){
-      const message=f.num+' · '+tr(dir(f))+' · '+desc(f.delta.filter(field=>shouldAlert([field],alertsFor[f.key],f)));
+      const message=f.num+' · '+tr(f.arr?'Arrival':'Departure')+' · '+desc(f.delta.filter(field=>shouldAlert([field],alertsFor[f.key],f)));
       alerts.push(message);
       if(window.Notification?.permission==='granted'&&navigator.serviceWorker){
         navigator.serviceWorker.ready.then(r=>r.showNotification('TBS Flights',{body:message,tag:f.key,icon:'./icon-192.png'})).catch(()=>{});
@@ -587,9 +599,9 @@ function details(f){
   d.innerHTML='<div class="hero"><div class="brand"><button id="logo" disabled aria-label="'+tr("Expand airline logo")+'">'+mark(f)+'</button><div><strong>'+esc(f.num)+'</strong><small>'+esc(f.airline)+'</small></div><button id="close" aria-label="'+tr("Close")+'">'+icon('close')+'</button></div>'+
     '<div class="route">'+(f.arr?other:tbs)+'<span></span>'+icon('plane')+'<span></span>'+(f.arr?tbs:other)+'</div></div>'+
     '<div class="settings"><div class="line"><b>'+date(f.t)+(f.arr?' · '+tr('Arrival'):' · '+tr('Departure'))+'</b>'+status(f,staleData(snap))+'</div>'+
-    (snap?'<small class="lastReport">'+tr('Last sync')+' · '+stamp(snap.at)+' · '+tr('Tbilisi time')+'</small>':'')+'<div class="times">'+time(tr('Scheduled'),f.t)+(ref?time(f.actual?tr('Actual'):tr('Estimated'),ref):'')+'</div>'+
+    (snap?'<small class="lastReport">'+tr('Last sync')+' · '+stamp(snap.at)+' · '+tr('Tbilisi time')+'</small>':'')+'<div class="times">'+time(tr('Scheduled'),f.t)+(f.actual||ref&&ref!==f.t?time(f.actual?tr('Actual'):tr('Estimated'),ref):'')+'</div>'+
     (delta?'<div class="line fact">'+tr("Difference")+pill((delta>0?'+':'−')+duration(delta),'clock',delta>0?'delay':'done')+'</div>':'')+
-    (f.actual&&f.est&&f.est!==f.actual?fact(tr('Estimated'),stamp(f.est)):'')+fact(tr('Gate'),f.gate)+fact(tr('Check-in counter'),f.checkin)+fact(tr('Carousel'),f.carousel)+'</div>';
+    (f.actual&&f.est&&f.est!==f.t&&f.est!==f.actual?fact(tr('Estimated'),stamp(f.est)):'')+fact(tr('Gate'),f.gate)+fact(tr('Check-in counter'),f.checkin)+fact(tr('Carousel'),f.carousel)+'</div>';
   const active=windowNow();
   const duties=(active.two?[active.one,active.two]:[active]).filter(win=>included(f,win)).map(win=>dutyLabel(win.d));
   d.querySelector('.settings').insertAdjacentHTML('beforeend',fact(tr('Included in'),duties.join('\n')));

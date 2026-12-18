@@ -47,7 +47,7 @@ export function report(rows,w,p,notes,label){
   for(const f of rows){
     const v=notes[f.key]||{},n=v.seats||f.seats||0;
     const when=activity(f,w),eta=f.actual||f.est||f.t;
-    grid.push([f.num,tr(f.arr?'ARR':'DEP'),f.arr?f.route+' → TBS':'TBS → '+f.route,full(f.t),full(f.est),full(f.actual),full(when),
+    grid.push([f.num,tr(f.arr?'Arrival':'Departure'),f.arr?f.route+' → TBS':'TBS → '+f.route,full(f.t),full(f.est),full(f.actual),full(when),
       tr(f.remark||'Scheduled'),f.gate,f.checkin,f.carousel,v.type||f.type||'',v.reg||f.reg||'',n||'']);
     if(['cancel','divert'].includes(f.state))continue;
     if(n>0){known++;seats+=n}
@@ -61,7 +61,7 @@ export function report(rows,w,p,notes,label){
   const lines=[label,full(w.start)+' → '+full(w.end),
     tr('Remaining')+' '+c.remaining+' · '+tr('Counted')+' '+c.total,
     tr('Check-in open')+' +'+c.counter+' · '+tr('Boarding')+' +'+c.boarding+' · '+tr('Last call')+' +'+c.call,
-    tr('done')+' '+c.done+' · '+tr('cancelled')+' '+c.cancel+' · '+tr('diverted')+' '+c.divert,
+    tr('Completed')+' '+c.done+' · '+tr('Cancelled')+' '+c.cancel+' · '+tr('Diverted')+' '+c.divert,
     tr('Projected peak')+' '+peak+(at?' · '+stamp(at):''),
     tr('Flights with seat data')+' '+known+'/'+(rows.length-c.cancel-c.divert),
     tr('Estimated passengers')+' · '+(known?Math.round(seats*p.load/100)+' ('+p.load+'%)':'—')];

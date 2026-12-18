@@ -113,6 +113,64 @@ with sync_playwright() as pw:
     mobile.click('#options')
     assert mobile.is_hidden('#android')
     assert mobile.locator('#nativeLink').get_attribute('href')==apk
+    provide_data="""responses => {
+        const original=window.fetch;
+        window.fetch=(url,opts)=>{
+            if(!String(url).endsWith('/flights'))return original(url,opts);
+            const xml=JSON.parse(opts.body).soapData;
+            const day=xml.includes('<minStad>17.12.2026')?1:0;
+            const leg=xml.includes('>ARR<')?0:1;
+            return Promise.resolve(new Response(JSON.stringify(responses[day][leg])));
+        };
+    }"""
+    # Alternating completed flights exercise the actual clock, route and inline
+    # gate/counter or carousel with all optional fields enabled on AMOLED.
+    finished=[]
+    for arr in (True,False):
+        data=[]
+        for i in range(12):
+            minute=i*10+(5 if arr else 0)
+            t='16.12.2026 %02d:%02d'%((10 if arr else 12)+minute//60,minute%60)
+            data.append(dict(afskey='finished'+str(i),flightLeg='ARRIVAL' if arr else 'DEPARTURE',
+                airlineIata='J2' if arr else 'LY',flightNumber=str((8223 if arr else 5108)+i),
+                stad=t,etad=t,atad=t if arr or i else '16.12.2026 12:41',
+                carousel='02' if arr else '',checkin='' if arr else '03',gate='' if arr else '102',
+                path=dict(origin=dict(originIata='GYD'),destination=dict(destinationIata='TLV')),
+                remark={'remarkEn':'LANDED' if arr else 'DEPARTED'}))
+        finished.append(dict(result=True,data='<Envelope><return>'+json.dumps(dict(flights=data))+'</return></Envelope>'))
+    mobile.add_init_script('('+provide_data+')('+json.dumps([finished,finished])+')')
+    mobile.evaluate("""()=>{
+        localStorage.removeItem('tbs.v1.schedules');
+        localStorage.setItem('tbs.v1.settings',JSON.stringify({showCheck:true,showBags:true,black:true,all:true}));
+    }""")
+    mobile.set_viewport_size(dict(width=411,height=856))
+    mobile.reload()
+    mobile.wait_for_selector('.flight')
+    assert mobile.locator('.flight').count()==24
+    assert mobile.locator('#direction button').all_text_contents()==['Both','Arrivals','Departures']
+    assert not re.search(r'\b(ARR|DEP)\b',mobile.locator('main').inner_text())
+    assert 'To TLV' in mobile.locator('.flight').first.inner_text()
+    assert 'From GYD' in mobile.locator('.flight').nth(1).inner_text()
+    assert 'Actual 12:41' in mobile.locator('.flight').first.inner_text()
+    assert mobile.locator('.tile .airline-mark').first.evaluate("el=>getComputedStyle(el).backgroundColor")=='rgb(255, 255, 255)'
+    seen=[]
+    for mode in ('compact','normal','comfortable'):
+        mobile.click('#options')
+        mobile.select_option('#density',mode)
+        mobile.click('#prefs .primary')
+        mobile.evaluate('window.scrollTo(0,0)')
+        n=mobile.locator('.flight').evaluate_all("els=>els.filter(e=>e.getBoundingClientRect().bottom<=innerHeight).length")
+        print('AMOLED',mode,'full flights',n,flush=True)
+        seen.append(n)
+        capture(mobile,'dense-'+mode)
+        if mode=='normal':
+            assert mobile.locator('.flight .meta').first.evaluate("el=>Math.max(...[...el.children].map(x=>x.offsetTop))-Math.min(...[...el.children].map(x=>x.offsetTop))<=1")
+            mobile.locator('.flight').first.click()
+            assert 'Estimated' not in mobile.locator('#details').inner_text()
+            assert 'Completed' in mobile.locator('#details').inner_text()
+            capture(mobile,'finished')
+            mobile.click('#close')
+    assert seen[0]>seen[1]>seen[2]>=4,seen
     android.close()
     page=context.new_page()
     errors=[]
@@ -131,16 +189,6 @@ with sync_playwright() as pw:
     # Once WebKit is controlled by a worker, requests can bypass Playwright routes.
     # Supply the two date ranges inside the page for the explicit offline download.
     fixtures=[[fixture(arr,date) for arr in (True,False)] for date in ('16.12.2026','17.12.2026')]
-    provide_data="""responses => {
-        const original=window.fetch;
-        window.fetch=(url,opts)=>{
-            if(!String(url).endsWith('/flights'))return original(url,opts);
-            const xml=JSON.parse(opts.body).soapData;
-            const day=xml.includes('<minStad>17.12.2026')?1:0;
-            const leg=xml.includes('>ARR<')?0:1;
-            return Promise.resolve(new Response(JSON.stringify(responses[day][leg])));
-        };
-    }"""
     page.evaluate(provide_data,fixtures)
     page.add_init_script('('+provide_data+')('+json.dumps(fixtures)+')')
     capture(page,'offline-setup')
@@ -216,7 +264,7 @@ with sync_playwright() as pw:
     page.click('[data-status="DEP-boarding"]')
     assert page.locator('.flight').count()==1
     assert 'BOARDING' in page.locator('.flight').inner_text()
-    assert 'DEP' in page.locator('.flight').inner_text()
+    assert 'To SHJ' in page.locator('.flight').inner_text()
     page.click('#reset')
     page.click('#groups')
     page.locator('.hour').first.click()
@@ -465,7 +513,7 @@ with sync_playwright() as pw:
     page.locator('#prefs summary').nth(1).click()
     page.uncheck('#showGate')
     page.click('#prefs .primary')
-    assert '111' not in page.locator('.flight .end').first.inner_text()
+    assert '111' not in page.locator('.flight .meta').first.inner_text()
     page.click('#options')
     capture(page,'options')
     assert page.locator('#startMin').input_value()=='09:50'
@@ -484,6 +532,8 @@ with sync_playwright() as pw:
     page.wait_for_selector('html[lang=ka] .flight')
     assert page.locator('#period').inner_text()=='16/12 10:00 → 17/12 10:00'
     assert 'დარჩა' in page.locator('#counts').inner_text()
+    assert 'ჩამოფრენები' in page.locator('#direction').inner_text()
+    assert 'გაფრენები' in page.locator('#direction').inner_text()
     assert 'იგვიანებს' in page.locator('.flight').first.inner_text()
     assert page.locator('html.black[data-density=compact]').count()==1
     assert page.locator('#lead').input_value()=='180'
